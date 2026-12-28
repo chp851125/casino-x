@@ -75,7 +75,7 @@ export function felt(u: Stage, color: string = G.felt) {
 
 /** 在注區上畫出每個人押的籌碼。 */
 export function betChips(u: Stage, bets: {slot: number; amt: number}[], x: number, y: number, s = 1, label = true, room = 0) {
-  const gap = Math.min(34 * s, Math.max(19 * s, room / bets.length))
+  const gap = Math.min(34 * s, Math.max(19 * s, (room - 26 * s) / Math.max(1, bets.length - 1)))
   bets.forEach((b, i) => {
     const bx = x + (i - (bets.length - 1) / 2) * gap
     u.p.chip(bx, y, PLAYER_COLORS[b.slot], Math.min(5, 1 + Math.floor(Math.log10(b.amt / u.minBet + 1) * 3)), s)
@@ -95,7 +95,11 @@ export function betZone(u: Stage, v: RoundState, key: string, x: number, y: numb
   u.p.box(x, y, w, h, 7, win ? G.goldHi : '#e8d8b0aa', win ? 3 : 1.3)
   if (label) u.p.title(label, x + w / 2, y + (sub ? h * 0.32 : h * 0.42), size, G.cream)
   if (sub) u.p.text(sub, x + w / 2, y + h * 0.32 + size * 0.95, 12, '#ffe9b0')
-  betChips(u, v.bets.filter(b => b.key === key), chips[0], chips[1], 1, true, 2 * Math.min(chips[0] - x, x + w - chips[0]))
+  // 多人押同一格時往框內挪，籌碼不超出注區
+  const here = v.bets.filter(b => b.key === key)
+  const half = Math.min(w / 2, ((here.length - 1) * 19 + 26) / 2)
+  const cx = Math.max(x + half, Math.min(x + w - half, chips[0]))
+  betChips(u, here, cx, chips[1], 1, true, 2 * Math.min(cx - x, x + w - cx))
 }
 
 /** 押注遊戲共用的底列：狀態、倒數、重押、收回、開獎。 */

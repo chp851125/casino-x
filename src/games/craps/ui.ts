@@ -74,9 +74,9 @@ const ui: GameUI<CrapsState> = {
     zone('pass', 18, 398, 400, 76, {color: '#1f8a4acc', chips: [350, 430]})
     p.title('Pass 過關', 122, 424, 30, '#ffffff')
     p.text('1 : 1　新手推薦', 122, 454, 14, '#ffe9b0')
-    zone('dont', 424, 398, 207, 76, {color: '#a03038cc', chips: [582, 430]})
-    p.title('Don\'t Pass', 492, 422, 21, '#ffffff')
-    p.text('1 : 1　12 點退回', 492, 450, 12, '#ffe9b0')
+    zone('dont', 424, 398, 207, 76, {color: '#a03038cc', chips: [527, 446]})
+    p.title('Don\'t Pass', 436, 416, 20, '#ffffff', 'left')
+    p.text('1 : 1　12 點退回', 544, 417, 12, '#ffe9b0', 'left')
     // 右側：雙骰同點與一擲定勝負
     p.title('雙骰同點', 788, 134, 16)
     ;([[4, '7 : 1'], [6, '9 : 1'], [8, '9 : 1'], [10, '7 : 1']] as const).forEach(([n, t], i) => {
