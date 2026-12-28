@@ -14,7 +14,7 @@
 - [ ] 7. 1F 其餘
   - [x] dragon-tiger 龍虎
   - [x] fish-prawn-crab 魚蝦蟹
-  - [ ] scratch 刮刮樂
+  - [x] scratch 刮刮樂
   - [ ] race 動物賽跑
 - [ ] 8. 2F
   - [ ] blackjack 21 點
