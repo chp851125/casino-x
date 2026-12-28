@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {DAY_MS, FLOORS, GOALS, goalOf, NORMAL_DAYS, START_CHIPS, TICKETS, TIMING} from '../src/config/balance'
+import {DAY_MS, FLOORS, GOALS, goalOf, NORMAL_DAYS, startChips, crewScale, TICKETS, TIMING} from '../src/config/balance'
 import type {Mode} from '../src/core/casino'
 import {Casino} from '../src/core/casino'
 import {seeded} from '../src/core/rng'
@@ -18,6 +18,8 @@ function open(mode: Mode = 'normal', players = 2) {
   c.start(mode)
   // 固定目標，調整平衡數值時測試不用跟著改
   c.s.goal = 500
+  c.s.wallet = 1000
+  c.s.minBet = 10
   return {
     c, s: c.s,
     bet: (slot: number, n: number, x = 0) => c.act(slot, 'roulette', {a: 'bet', k: `x${x}`, n}),
@@ -30,13 +32,13 @@ function open(mode: Mode = 'normal', players = 2) {
 }
 
 describe('一天的流程', () => {
-  it('開局 1,000 籌碼、最低下注 10，選模式前不能下注', () => {
+  it('開局籌碼依人數、最低下注 50，選模式前不能下注', () => {
     const c = new Casino({games: {roulette: toy}})
     c.join(0, 'a', 'a')
     expect(c.s.phase).toBe('lobby')
     expect(c.act(0, 'roulette', {a: 'bet', k: 'x2', n: 10})).toBeTruthy()
     c.start('normal')
-    expect([c.s.wallet, c.s.minBet, c.s.day, c.s.goal]).toEqual([START_CHIPS, 10, 1, GOALS[0]])
+    expect([c.s.wallet, c.s.minBet, c.s.day, c.s.goal]).toEqual([startChips(1), 50, 1, GOALS[0]])
   })
 
   it('一般模式 5 分鐘到自動收工，未結算的注先處理完', () => {
@@ -69,7 +71,7 @@ describe('一天的流程', () => {
     t.c.toggleReady(1)
     expect(t.s.phase).toBe('night')
     t.c.toggleReady(0)
-    expect([t.s.phase, t.s.day, t.s.goal, t.s.wallet]).toEqual(['day', 2, GOALS[1], 500])
+    expect([t.s.phase, t.s.day, t.s.goal, t.s.wallet]).toEqual(['day', 2, goalOf(2, 2), 500])
   })
 
   it('斷線的人不會卡住大家的準備', () => {
@@ -119,6 +121,37 @@ describe('一天的流程', () => {
     for (let d = 1; d < 60; d++) expect(goalOf(d + 1)).toBeGreaterThan(goalOf(d))
   })
 
+  it('人越多，籌碼、目標與門檻越高，但目標漲得比籌碼慢', () => {
+    for (let n = 1; n < 6; n++) {
+      expect(startChips(n + 1)).toBeGreaterThan(startChips(n))
+      expect(goalOf(3, n + 1)).toBeGreaterThan(goalOf(3, n))
+      expect(goalOf(3, n + 1) / goalOf(3)).toBeLessThan(crewScale(n + 1))
+    }
+    expect(startChips(1)).toBeGreaterThanOrEqual(FLOORS[0].min * 30)
+  })
+
+  it('中途加入的人隔天帶籌碼進來，離開再加入不會重複領；人少了目標跟著降', () => {
+    const t = open('endless', 1)
+    t.c.join(1, '新人', 'new')
+    t.ready()
+    expect(t.s.crew).toBe(1)
+    const before = t.s.wallet
+    t.ready()
+    const got = t.s.wallet - before
+    expect(got).toBeGreaterThan(0)
+    expect([t.s.crew, t.s.goal]).toEqual([2, goalOf(2, 2)])
+    t.s.wallet = 1e6
+    t.c.leave(1)
+    t.ready()
+    t.ready()
+    expect([t.s.crew, t.s.goal]).toEqual([1, goalOf(3)])
+    t.c.join(1, '新人', 'new')
+    t.ready()
+    const again = t.s.wallet
+    t.ready()
+    expect(t.s.wallet).toBe(again)
+  })
+
   it('無限模式不限時', () => {
     const t = open('endless')
     t.wait(DAY_MS * 100)
@@ -128,15 +161,17 @@ describe('一天的流程', () => {
 
   it('錢包達門檻就解鎖樓層，最低下注只升不降', () => {
     const t = open()
-    t.bet(0, 500, 10)
+    const need = FLOORS[1].unlock * crewScale(2)
+    t.s.wallet = 500
+    t.bet(0, 500, need / 500)
     t.wait(TIMING.betMs)
     t.wait(1000)
-    expect([t.s.wallet, t.s.floor, t.s.minBet]).toEqual([5500, 2, FLOORS[1].min])
+    expect([t.s.wallet, t.s.floor, t.s.minBet]).toEqual([need, 2, FLOORS[1].min])
     expect(t.bet(0, 50)).toContain('最低下注')
-    t.bet(0, 5450)
+    t.bet(0, need - 50)
     t.wait(TIMING.betMs)
     t.wait(1000)
-    expect([t.s.wallet, t.s.floor, t.s.minBet]).toEqual([50, 2, 100])
+    expect([t.s.wallet, t.s.floor, t.s.minBet]).toEqual([50, 2, FLOORS[1].min])
     // 低於最低下注時只能全下
     expect(t.bet(0, 40)).toContain('只能全下')
     expect(t.bet(0, 50)).toBeNull()
@@ -159,7 +194,7 @@ describe('一天的流程', () => {
     t.ready()
     expect(t.c.start('endless')).toBeNull()
     expect(t.c.start('normal')).toBeTruthy()
-    expect([t.s.phase, t.s.mode, t.s.day, t.s.wallet]).toEqual(['day', 'endless', 1, START_CHIPS])
+    expect([t.s.phase, t.s.mode, t.s.day, t.s.wallet]).toEqual(['day', 'endless', 1, startChips(2)])
     expect(t.s.players[0].total).toEqual({won: 0, lost: 0})
   })
 })

@@ -17,6 +17,7 @@ export function openTable(rules: GameRules, {seed = 1, wallet = 1_000_000, playe
   casino.s.wallet = wallet
   // 當作樓層都解鎖過，最低下注才會固定在 10
   casino.s.floor = 3
+  casino.s.minBet = 10
   const id: GameId = rules.id
   return {
     casino,

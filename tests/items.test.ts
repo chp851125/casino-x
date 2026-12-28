@@ -74,6 +74,8 @@ function open(mode = 'normal', players = 2) {
   c.start(mode)
   // 固定目標，調整平衡數值時測試不用跟著改
   c.s.goal = 500
+  c.s.wallet = 1000
+  c.s.minBet = 10
   c.s.challenges = []
   const wait = (ms: number) => {
     now += ms
@@ -99,7 +101,7 @@ describe('商店與使用道具', () => {
     expect(t.c.buy(1, 'cat', 'tickets')).toBeNull()
     expect([t.s.tickets, t.s.bag.cat]).toEqual([0, 5])
     expect(t.c.buy(1, 'cat', 'tickets')).toContain('票券不夠')
-    const price = chipPrice(itemInfo('scarf'), goalOf(2))
+    const price = chipPrice(itemInfo('scarf'), goalOf(2, 2))
     const before = t.s.wallet
     expect(t.c.buy(0, 'scarf', 'chips')).toBeNull()
     expect(t.s.wallet).toBe(before - price)
@@ -133,14 +135,14 @@ describe('商店與使用道具', () => {
     t.c.use(0, 'hourglass')
     expect(t.s.endsAt).toBe(DAY_MS + 60_000)
     t.c.use(0, 'coupon')
-    const cut = goalOf(1)
+    const cut = goalOf(1, 2)
     expect(t.s.goal).toBe(500 - cut * FX.coupon)
     t.c.use(0, 'installment')
     expect(t.s.goal).toBe(500 - cut * (FX.coupon + FX.installment))
     expect(t.s.bag).toEqual({})
     t.ready()
     t.ready()
-    expect(t.s.goal).toBe(goalOf(2) + cut * FX.installment)
+    expect(t.s.goal).toBe(goalOf(2, 2) + cut * FX.installment)
   })
   it('定存單隔天入帳，票夾多拿票券', () => {
     const t = open()
@@ -150,7 +152,7 @@ describe('商店與使用道具', () => {
     t.s.bag.deposit = 1
     const before = t.s.wallet
     t.ready()
-    expect(t.s.wallet).toBe(before + Math.floor(goalOf(2) * FX.deposit))
+    expect(t.s.wallet).toBe(before + Math.floor(goalOf(2, 2) * FX.deposit))
     expect(t.s.bag).toEqual({clip: 1})
   })
   it('保底護符在輸光時補回一次', () => {
@@ -171,7 +173,7 @@ describe('商店與使用道具', () => {
   it('用籌碼買道具時，錢包至少留一次最低下注', () => {
     const t = open()
     t.ready()
-    const price = chipPrice(itemInfo('scarf'), goalOf(2))
+    const price = chipPrice(itemInfo('scarf'), goalOf(2, 2))
     t.s.wallet = price + 9
     expect(t.c.buy(0, 'scarf', 'chips')).toContain('至少要留')
     t.s.wallet = price + 10
