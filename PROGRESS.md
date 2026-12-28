@@ -5,7 +5,7 @@
 - [x] 3. online：房號密碼、角色同步、共用錢包、下注與結算介面
 - [ ] 4. 1F 第一批
   - [x] slots 拉霸機
-  - [ ] roulette 輪盤
+  - [x] roulette 輪盤
   - [ ] sicbo 骰寶
   - [ ] wheel 幸運大轉盤
   - [ ] hi-lo 猜大小連莊

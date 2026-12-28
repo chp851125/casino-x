@@ -1,10 +1,10 @@
 import type {GameId} from '../config/games'
+import {REDS, WHEEL_ORDER} from '../config/odds/roulette'
 import type {TableSpot} from '../core/map'
 import {drawPerson} from './person'
 import {mix, TAU, type Pen} from './pen'
 import {G, SANS} from './theme'
 
-const REDS = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]
 const CHIPS = ['#d8465a', '#3a78d4', '#e0a020', '#3aa86a', '#9a5ad0']
 
 /** 圓角賭桌：木框、金線、絨布。 */
@@ -393,11 +393,10 @@ const ART: Record<GameId, (p: Pen, w: number, h: number) => void> = {
 }
 
 export function drawRouletteWheel(p: Pen, x: number, y: number, r: number, rot: number) {
-  const order = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26]
   p.el(x, y + r * 0.08, r * 1.16, r * 1.16, mix(G.wood, '#000000', 0.3), 0)
   p.el(x, y, r * 1.16, r * 1.16, G.wood, 2)
   p.el(x, y, r * 1.04, r * 1.04, G.gold, 1)
-  order.forEach((n, i) => {
+  WHEEL_ORDER.forEach((n, i) => {
     const a = rot + ((i - 0.5) / 37) * TAU
     p.c.beginPath()
     p.c.moveTo(x, y)
