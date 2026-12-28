@@ -21,7 +21,7 @@
   - [x] ten-half 十點半
   - [x] sangong 三公
   - [x] dragon-gate 射龍門
-  - [ ] plinko 彈珠落球
+  - [x] plinko 彈珠落球
   - [ ] keno 基諾
   - [ ] bingo 賓果
   - [ ] pachinko 柏青哥
