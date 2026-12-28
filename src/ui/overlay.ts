@@ -22,7 +22,8 @@ export class Overlay {
   readonly root = h('div', {id: 'overlay', hidden: true})
   private shown = ''
   private readyBtn: HTMLButtonElement | null = null
-  private waiting = h('p', {class: 'hint'})
+  /** 誰準備好、誰還沒；結算與商店畫面都看得到 */
+  private crew = h('div', {class: 'crew', role: 'status'})
   /** 結算看完後自己切到商店，不必等別人 */
   private inShop = false
   private goods = ''
@@ -60,9 +61,16 @@ export class Overlay {
     const online = s.players.filter(p => p.on)
     if (this.readyBtn) {
       const mine = s.ready.includes(me)
-      this.readyBtn.textContent = mine ? '已準備，取消' : 'OK，開始下一天'
-      this.waiting.textContent = online.length > 1 ? `已準備 ${s.ready.length}／${online.length}${mine ? `，還在等 ${online.filter(p => !s.ready.includes(p.slot)).map(p => name(p.slot)).join('、')}` : ''}` : ''
+      this.readyBtn.textContent = mine ? '取消準備' : '準備好了，進下一天'
     }
+    this.crew.hidden = s.players.length < 2
+    this.crew.replaceChildren(
+      h('b', {}, `已準備 ${s.ready.length}／${online.length}`),
+      ...s.players.map(p => {
+        const ok = s.ready.includes(p.slot)
+        return h('span', {class: !p.on ? 'off' : ok ? 'ok' : ''}, h('b', {style: `color:${PLAYER_COLORS[p.slot]}`}, name(p.slot)), !p.on ? '斷線，不用等' : ok ? '✓ 準備好了' : '還沒準備')
+      })
+    )
   }
 
   private modeButtons() {
@@ -104,7 +112,7 @@ export class Overlay {
     ]
     if (ended) lines.push(this.ending(s, me))
     else
-      lines.push(h('div', {class: 'foot'}, h('button', {type: 'button', class: 'primary big', onClick: () => {
+      lines.push(h('div', {class: 'foot'}, this.crew, h('button', {type: 'button', class: 'primary big', onClick: () => {
         this.inShop = true
         this.update(this.last!, me, name)
       }}, '前往商店')))
@@ -118,7 +126,7 @@ export class Overlay {
 
   private next(): HTMLElement {
     this.readyBtn = h('button', {type: 'button', class: 'primary big', onClick: () => this.actions.onReady()})
-    return h('div', {class: 'foot'}, this.readyBtn, this.waiting)
+    return h('div', {class: 'foot stick'}, this.crew, this.readyBtn)
   }
 
   private ending(s: Shared, me: number) {

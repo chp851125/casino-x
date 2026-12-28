@@ -1,4 +1,4 @@
-import {DAY_MS, FLOORS, goalOf, NORMAL_DAYS, START_CHIPS, TICKETS, TIMING, WALLET_MAX} from '../config/balance'
+import {DAY_MS, FLOORS, goalOf, MIN_BET, NORMAL_DAYS, START_CHIPS, TICKETS, TIMING, WALLET_MAX} from '../config/balance'
 import {BIG_WIN, CHALLENGES, CHALLENGES_PER_DAY, UNDERDOG, type ChallengeId} from '../config/challenges'
 import {gameInfo, type GameId} from '../config/games'
 import {chipPrice, FX, itemInfo, ITEMS, type ItemId} from '../config/items'
@@ -146,7 +146,7 @@ export class Casino {
     owed: 0,
     report: null,
     wallet: START_CHIPS,
-    minBet: FLOORS[0].min,
+    minBet: MIN_BET,
     players: [],
     past: [],
     seats: Array(6).fill(null),
@@ -271,14 +271,14 @@ export class Casino {
     const luck = this.luckOf(slot)
     const mates = s.seats.filter((g, i) => g === id && i !== slot).length > 0
     const effects = applyItems(s.bag, {
-      stake, net: base, kind: gameInfo(id).kind, allIn, wins: luck.wins, losses: luck.losses, minBet: s.minBet, mates, first: !luck.games.has(id), goal: s.goal
+      stake, net: base, kind: gameInfo(id).kind, allIn, wins: luck.wins, losses: luck.losses, mates, first: !luck.games.has(id), goal: s.goal
     })
     const extra = effects.reduce((a, e) => a + e.amount, 0)
     s.wallet = Math.min(WALLET_MAX, s.wallet + extra)
     const net = base + extra
     luck.games.add(id)
     // 開獎後才算進度，下注再收回不能刷挑戰
-    this.progress('volume', stake / s.minBet)
+    this.progress('volume', stake / s.goal)
     this.played.add(id)
     this.progress('games', this.played.size, true)
     if (base > 0) {
@@ -288,7 +288,7 @@ export class Casino {
       this.progress('wins', 1)
       this.progress('streak', luck.wins, true)
       if (mates) this.progress('together', 1)
-      if (base >= s.minBet * BIG_WIN) this.progress('bigwin', 1)
+      if (base >= s.goal * BIG_WIN) this.progress('bigwin', 1)
       if (base >= stake * UNDERDOG) this.progress('underdog', 1)
       if (s.players.every(p => !p.on || this.luckOf(p.slot).won)) this.progress('everyone', 1)
     } else if (base < 0) {
@@ -297,7 +297,7 @@ export class Casino {
       luck.regret = -net
     }
     this.count(slot, net)
-    this.meterOf(slot)?.bet(id, stake, base, net, allIn)
+    this.meterOf(slot)?.bet(id, stake, base, net, allIn, mates)
     this.log({slot, game: id, stake, net, ...(extra ? {bonus: effects.map(e => `${itemInfo(e.id).name} +${fmt(e.amount)}`).join('、')} : {})})
     this.unlock()
     this.dirty.add('shared')
@@ -334,7 +334,8 @@ export class Casino {
     const q = this.s.challenges.find(x => x.id === id && !x.done)
     if (!q) return
     q.have = Math.min(q.need, absolute ? Math.max(q.have, n) : q.have + n)
-    if (q.have < q.need) return
+    // 容許小數累加的誤差
+    if (q.have < q.need - 1e-9) return
     q.done = true
     const info = CHALLENGES.find(x => x.id === id)!
     const twice = this.spend('double')
@@ -423,14 +424,13 @@ export class Casino {
     if (s.mode === 'normal') this.openFloors()
   }
 
-  /** 開放登記好的樓層；只升不降，最低下注跟著提高。 */
+  /** 開放登記好的樓層；只升不降。 */
   private openFloors() {
     const {s} = this
     for (const f of FLOORS)
       if (f.floor > s.floor && f.floor <= s.booked) {
         s.floor = f.floor
-        s.minBet = f.min
-        this.log({slot: -1, text: `${f.floor}F 開放！最低下注提高到 ${fmt(f.min)}`})
+        this.log({slot: -1, text: `${f.floor}F 開放！`})
       }
   }
 
@@ -505,7 +505,7 @@ export class Casino {
   start(mode: unknown): string | null {
     const {s} = this
     if (s.phase === 'day' || s.phase === 'night') return '這一局還沒結束'
-    Object.assign(s, {mode: mode === 'endless' ? 'endless' : 'normal', day: 0, wallet: START_CHIPS, floor: 1, booked: 1, minBet: FLOORS[0].min, tickets: 0, bag: {}, owed: 0, log: [], past: [], report: null})
+    Object.assign(s, {mode: mode === 'endless' ? 'endless' : 'normal', day: 0, wallet: START_CHIPS, floor: 1, booked: 1, minBet: MIN_BET, tickets: 0, bag: {}, owed: 0, log: [], past: [], report: null})
     this.meters.clear()
     s.players = s.players.filter(p => p.on).map(p => ({...p, total: newTally()}))
     this.nextDay()
@@ -631,7 +631,7 @@ export class Casino {
   private rescue(): boolean {
     const {s} = this
     if (!this.spend('amulet')) return false
-    s.wallet = s.minBet * FX.amulet
+    s.wallet = Math.floor(s.goal * FX.amulet)
     this.log({slot: -1, text: `保底護符生效，補回 ${fmt(s.wallet)}`})
     return true
   }

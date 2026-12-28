@@ -15,7 +15,6 @@ export interface Outcome {
   /** 這次之前連贏、連輸的次數 */
   wins: number
   losses: number
-  minBet: number
   /** 有隊友坐在同一桌 */
   mates: boolean
   /** 今天第一次玩這款遊戲 */
@@ -46,7 +45,7 @@ export function applyItems(bag: Bag, o: Outcome): Effect[] {
     const options: [ItemId, number][] = []
     if (has('cushion')) options.push(['cushion', FX.cushion])
     if (has('allin') && o.allIn) options.push(['allin', FX.allin])
-    if (has('small') && o.stake <= o.minBet * FX.smallMax) options.push(['small', FX.small])
+    if (has('small') && o.stake <= o.goal * FX.smallMax) options.push(['small', FX.small])
     if (has('taster') && o.first) options.push(['taster', FX.taster])
     options.sort((a, b) => b[1] - a[1])
     if (options.length) rates.push(options[0])

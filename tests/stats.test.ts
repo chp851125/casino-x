@@ -1,8 +1,9 @@
 import {describe, expect, it} from 'vitest'
 import {Casino} from '../src/core/casino'
-import {seeded} from '../src/core/rng'
+import {int, pick, seeded} from '../src/core/rng'
 import {Meter, netOf, newStat} from '../src/core/stats'
-import {titlesOf} from '../src/core/titles'
+import {GAMES} from '../src/config/games'
+import {TITLE_COUNT, titlesOf} from '../src/core/titles'
 import {roundGame} from '../src/games/round'
 import {ticks, valueAt} from '../src/ui/stats'
 
@@ -81,15 +82,52 @@ describe('結算統計', () => {
 })
 
 describe('稱號', () => {
-  it('每人一個、不重複，沒下注的是圍觀群眾', () => {
-    const s = (o: object) => ({...newStat(), bets: 5, staked: 50, games: {slots: 5}, ...o})
-    const names = titlesOf([s({won: 500}), s({lost: 300}), s({won: 10, allIns: 2}), newStat(), s({}), s({})]).map(t => t.name)
-    expect(names.slice(0, 5)).toEqual(['賭神', '散財童子', '梭哈戰神', '圍觀群眾', '一桌到底'])
-    expect(new Set(names).size).toBe(6)
+  const s = (o: object = {}) => ({...newStat(), bets: 5, staked: 50, games: {slots: 5}, ...o})
+  it('賭神與散財童子一定先發，沒下注的另有稱號', () => {
+    const got = titlesOf([s({won: 500}), s({lost: 300}), newStat(), newStat()])
+    expect(got.slice(0, 2).map(t => t.name)).toEqual(['賭神', '散財童子'])
+    expect(got.slice(2).every(t => t.why.includes('沒下'))).toBe(true)
+    expect(got[2].name).not.toBe(got[3].name)
   })
   it('全隊都輸時沒有賭神', () => {
     const lose = (lost: number) => ({...newStat(), bets: 1, lost, staked: lost})
-    expect(titlesOf([lose(10), lose(90)]).map(t => t.name)).toEqual(['豪氣干雲', '散財童子'])
+    const names = titlesOf([lose(10), lose(90)]).map(t => t.name)
+    expect(names[1]).toBe('散財童子')
+    expect(names).not.toContain('賭神')
+  })
+  it('最高、最低點與同桌都有記錄，倒贏的人會拿到相應稱號', () => {
+    const m = new Meter()
+    for (const net of [-100, -100, 500]) {
+      m.money(net, 0)
+      m.bet('slots', 100, net, net, false, true)
+    }
+    expect(m.today).toMatchObject({low: -200, high: 300, mates: 3, ties: 0})
+    expect(titlesOf([s({won: 1e6}), m.today]).every(t => t.name && t.why)).toBe(true)
+  })
+  it('六人隨機玩很多天：不重複、說明完整、同一份統計結果固定，而且出現過很多種', () => {
+    const rng = seeded(9)
+    const seen = new Set<string>()
+    for (let d = 0; d < 400; d++) {
+      const team = Array.from({length: 6}, () => {
+        const m = new Meter()
+        const fav = pick(rng, GAMES).id
+        const loyal = rng.next()
+        for (let i = int(rng, 40); i > 0; i--) {
+          const stake = 10 * (1 + int(rng, 30))
+          const net = rng.next() < 0.45 ? stake * pick(rng, [1, 1, 1, 9]) : rng.next() < 0.1 ? 0 : -stake
+          m.money(net, 0)
+          m.bet(rng.next() < loyal ? fav : pick(rng, GAMES).id, stake, net, net, rng.next() < 0.01, rng.next() < loyal)
+        }
+        return m.today
+      })
+      const got = titlesOf(team)
+      expect(new Set(got.map(t => t.name)).size).toBe(6)
+      expect(got.some(t => /NaN|undefined|Infinity/.test(t.name + t.why))).toBe(false)
+      expect(titlesOf(structuredClone(team))).toEqual(got)
+      got.forEach(t => seen.add(t.name))
+    }
+    expect(TITLE_COUNT).toBeGreaterThanOrEqual(60)
+    expect(seen.size).toBeGreaterThan(50)
   })
 })
 

@@ -37,8 +37,8 @@ export const FX = {
   streak: 0.2,
   comebackNeed: 3,
   comeback: 0.4,
-  /** 小額注：最低下注的幾倍以內 */
-  smallMax: 2,
+  /** 小額注：今天目標的幾成以內 */
+  smallMax: 0.1,
   small: 0.35,
   team: 0.1,
   taster: 0.5,
@@ -48,7 +48,8 @@ export const FX = {
   installment: 0.3,
   /** 定存單隔天領回，是買價的幾倍（以目標百分比計） */
   deposit: 0.13,
-  amulet: 20
+  /** 補回今天目標的幾成 */
+  amulet: 0.5
 }
 
 const pc = (n: number) => `${Math.round(n * 100)}%`
@@ -62,11 +63,11 @@ export const ITEMS: ItemInfo[] = [
   {id: 'clip', name: '黃銅票夾', icon: '夾', desc: '之後 3 次達標，每次多拿 1 張票券', tickets: 2, price: 14, uses: 3, max: 6, kind: 'auto'},
   {id: 'scarf', name: '幸運圍巾', icon: '巾', desc: `下 1 次贏錢，獲利多 ${pc(FX.scarf)}`, tickets: 1, price: 8, uses: 1, max: 5, kind: 'auto'},
   {id: 'deposit', name: '一日定存單', icon: '存', desc: `明天開工時，錢包入帳明天目標的 ${pc(FX.deposit)}`, tickets: 2, price: 10, uses: 1, max: 1, kind: 'next'},
-  {id: 'amulet', name: '保底護符', icon: '符', desc: `籌碼全部輸光時，補回最低下注的 ${FX.amulet} 倍`, tickets: 2, price: 10, uses: 1, max: 2, kind: 'auto'},
+  {id: 'amulet', name: '保底護符', icon: '符', desc: `籌碼全部輸光時，補回今天目標的 ${pc(FX.amulet)}`, tickets: 2, price: 10, uses: 1, max: 2, kind: 'auto'},
   {id: 'allin', name: '全下保險箱', icon: '箱', desc: `下 1 次全下輸掉時，退回 ${pc(FX.allin)}`, tickets: 2, price: 12, uses: 1, max: 3, kind: 'auto'},
   {id: 'streak', name: '連勝獎章', icon: '勝', desc: `同一人連贏 ${FX.streakNeed} 次起，獲利多 ${pc(FX.streak)}，共 5 次`, tickets: 1, price: 8, uses: 5, max: 15, kind: 'auto'},
   {id: 'comeback', name: '逆轉手帕', icon: '逆', desc: `連輸 ${FX.comebackNeed} 次後的下一次贏錢，獲利多 ${pc(FX.comeback)}，共 3 次`, tickets: 1, price: 8, uses: 3, max: 9, kind: 'auto'},
-  {id: 'small', name: '小賭怡情卡', icon: '怡', desc: `最低下注 ${FX.smallMax} 倍以內的注輸掉時，退回 ${pc(FX.small)}，共 10 次`, tickets: 1, price: 4, uses: 10, max: 30, kind: 'auto'},
+  {id: 'small', name: '小賭怡情卡', icon: '怡', desc: `今天目標 ${pc(FX.smallMax)} 以內的注輸掉時，退回 ${pc(FX.small)}，共 10 次`, tickets: 1, price: 4, uses: 10, max: 30, kind: 'auto'},
   {id: 'team', name: '團隊應援旗', icon: '旗', desc: `有隊友同桌時贏錢，獲利多 ${pc(FX.team)}，共 8 次`, tickets: 1, price: 7, uses: 8, max: 24, kind: 'auto'},
   {id: 'double', name: '挑戰加倍券', icon: '倍', desc: '接下來完成的 3 個小挑戰，票券變兩倍', tickets: 1, price: 9, uses: 3, max: 6, kind: 'auto'},
   {id: 'taster', name: '嘗鮮券', icon: '鮮', desc: `每人每天第一次玩某款遊戲就輸錢，退回 ${pc(FX.taster)}，共 4 次`, tickets: 2, price: 11, uses: 4, max: 12, kind: 'auto'},

@@ -2,11 +2,14 @@
 /** 起始籌碼，不隨人數變動。 */
 export const START_CHIPS = 1_000
 
-/** 樓層門檻與最低下注；最低下注以已開放的最高樓層為準。 */
+/** 每注至少多少；每一層都一樣，想押多少自己打。 */
+export const MIN_BET = 10
+
+/** 樓層門檻 */
 export const FLOORS = [
-  {floor: 1, unlock: 0, min: 50},
-  {floor: 2, unlock: 5_000, min: 250},
-  {floor: 3, unlock: 25_000, min: 1_000}
+  {floor: 1, unlock: 0},
+  {floor: 2, unlock: 5_000},
+  {floor: 3, unlock: 25_000}
 ] as const
 
 /** 每天收工時錢包要達到的金額，只看有沒有達到、不扣錢；一律高於起始籌碼，不賭就過不了；無限模式超過 12 天後，每天再乘上 GOAL_GROWTH。 */
@@ -25,7 +28,7 @@ export function goalOf(day: number): number {
 export const TICKETS = {base: 2, rich: 3}
 
 /** 下注面額是最低下注的幾倍 */
-export const CHIP_STEPS = [1, 2, 5, 10, 50]
+export const CHIP_STEPS = [1, 5, 10, 50, 100]
 
 /** 錢包上限，超過後瀏覽器的整數運算會不準 */
 export const WALLET_MAX = 9e15
