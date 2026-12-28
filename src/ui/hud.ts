@@ -8,11 +8,28 @@ import {CHALLENGES} from '../config/challenges'
 import type {ItemId} from '../config/items'
 import {h} from './dom'
 import {bagView} from './shop'
+import {Pen, type Ctx2D} from '../render/pen'
+import {drawEmote, EMOTES} from '../render/emotes'
 
 export interface HudActions {
   onEnd(): void
   onUse(id: ItemId): void
   onLeave(): void
+  onEmote(i: number): void
+}
+
+/** 八個表情按鈕，圖案和頭上的泡泡相同。 */
+export function emoteBar(send: (i: number) => void) {
+  return h('div', {class: 'emotes', role: 'group', 'aria-label': '表情'}, ...EMOTES.map((name, i) => {
+    const icon = h('canvas', {width: 68, height: 68})
+    const p = new Pen(icon.getContext('2d') as Ctx2D)
+    p.c.lineJoin = p.c.lineCap = 'round'
+    drawEmote(p, i, 34, 34, 1.9)
+    return h('button', {type: 'button', title: `${name}（按 ${i + 1}）`, 'aria-label': name, onClick: (e: Event) => {
+      send(i)
+      ;(e.currentTarget as HTMLElement).blur()
+    }}, icon, h('kbd', {}, String(i + 1)))
+  }))
 }
 
 export function clockText(s: Shared, now: number): string {
@@ -55,6 +72,7 @@ export class Hud {
       h('div', {class: 'corner'}, copy, this.mute, h('button', {type: 'button', onClick: () => actions.onLeave()}, '離開')),
       h('div', {class: 'side'}, this.players, this.quests),
       this.bag,
+      emoteBar(i => actions.onEmote(i)),
       h('div', {class: 'card log'}, h('h3', {}, '即時紀錄'), this.feed)
     )
   }

@@ -110,7 +110,7 @@ small { font-size: 12px; color: #cdb48a; }
 .quests { padding: 7px 12px 9px; font-size: 13px; border-width: 1.5px; }
 .quests h3 { font-size: 14px; display: flex; justify-content: space-between; align-items: baseline; } .quests h3 small { color: var(--gold2); font: bold 13px sans-serif; }
 .quests div { display: flex; justify-content: space-between; gap: 8px; } .quests b { white-space: nowrap; }
-.bag { position: absolute; right: 14px; bottom: 14px; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 6px; max-width: 46vw; }
+.bag { position: absolute; right: 14px; bottom: 74px; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 6px; max-width: 46vw; }
 .bag > *, .tools button { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: bold; padding: 4px 10px 4px 5px !important; border-width: 1.5px; pointer-events: auto; }
 .tools { display: flex; gap: 6px; margin-left: auto; }
 .item-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font: bold 14px var(--serif); font-style: normal; color: #fff6d8; background: var(--c); border: 2px solid var(--gold); flex: none; }
@@ -122,3 +122,9 @@ small { font-size: 12px; color: #cdb48a; }
 .shop article .item-icon { width: 34px; height: 34px; font-size: 18px; }
 .shop p { grid-column: 1 / -1; margin: 2px 0; font-size: 13px; line-height: 1.4; min-height: 2.8em; } .shop footer { grid-column: 1 / -1; display: flex; gap: 6px; align-self: end; }
 .shop footer button { flex: 1; font-size: 13px; padding: 4px 4px; }
+
+.emotes { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; gap: 5px; }
+#hud .emotes button { position: relative; width: 44px; height: 44px; padding: 3px; }
+.emotes canvas { width: 34px; height: 34px; display: block; margin: auto; }
+.emotes kbd { position: absolute; right: 3px; bottom: 0; font: bold 11px var(--num); color: var(--gold2); text-shadow: 0 0 3px #000, 0 0 3px #000; }
+#panel td:first-child { min-width: 4.6em; }

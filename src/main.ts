@@ -7,6 +7,7 @@ import {CLOSE_TEXT} from './net/session'
 import {connectTrystero} from './net/trysteroTransport'
 import {WorldScene} from './render/worldScene'
 import {G, PLAYER_NAMES} from './render/theme'
+import {EMOTE_MS, emoteBubble, EMOTES} from './render/emotes'
 import {sound} from './audio/sound'
 import {h} from './ui/dom'
 import {UIS} from './ui/games'
@@ -63,7 +64,7 @@ const menu = new Menu({
       if (entered) return
       entered = true
       menu.hide()
-      hud = new Hud(config.roomId, {onEnd: () => client?.ready(), onUse: id => client?.use(id), onLeave: () => confirmLeave(isHost)})
+      hud = new Hud(config.roomId, {onEnd: () => client?.ready(), onUse: id => client?.use(id), onLeave: () => confirmLeave(isHost), onEmote: sendEmote})
       hud.root.hidden = false
       app.append(hud.root)
       world.reset()
@@ -117,7 +118,7 @@ const menu = new Menu({
         const w = world.walkers.get(slot)
         if (w && slot !== world.me) [w.tx, w.ty] = [x, y]
       },
-      onEmote: () => {},
+      onEmote: showEmote,
       onStranger: () => toast('有人用錯的密碼想加入，請他確認密碼')
     })
     client = c
@@ -125,6 +126,28 @@ const menu = new Menu({
     if (isHost) queueMicrotask(() => c.sit(null))
   }
 })
+
+/** 表情：地圖上在頭頂，同桌時在桌面下緣也看得到。 */
+const emotes = new Map<number, {i: number; at: number}>()
+function showEmote(slot: number, i: number) {
+  if (!EMOTES[i]) return
+  emotes.set(slot, {i, at: performance.now()})
+  panel.emote(slot, i)
+  sound.play('emote', 120)
+}
+world.overhead = (p, w) => {
+  const e = emotes.get(w.slot)
+  const age = e ? performance.now() - e.at : 0
+  if (e && age < EMOTE_MS) emoteBubble(p, e.i, w.x, w.y - 122, age, 1.15)
+}
+let emoteAt = 0
+function sendEmote(i: number) {
+  // 避免一直按洗版
+  if (!client || !EMOTES[i] || performance.now() - emoteAt < 500) return
+  emoteAt = performance.now()
+  client.emote(i)
+  showEmote(client.slot, i)
+}
 
 function confirmLeave(isHost: boolean) {
   if (window.confirm(isHost ? '你是房主，離開後房間會關閉，這局也會結束。確定離開嗎？' : '確定要離開房間嗎？')) client?.leave()
@@ -166,6 +189,7 @@ lobbyView()
 window.addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement || !client || !menu.root.hidden) return
   if (e.code === 'Escape') panel.close()
+  else if (/^(Digit|Numpad)[1-8]$/.test(e.code) && !e.repeat) sendEmote(Number(e.code.at(-1)) - 1)
   else if ((e.code === 'KeyE' || e.code === 'Enter') && !panel.game && !e.repeat && world.near) {
     e.preventDefault()
     world.onOpen(world.near.id)
