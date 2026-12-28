@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest'
+import {HOT} from '../../src/config/balance'
 import {SICBO} from '../../src/config/odds/sicbo'
 import rules, {ROLL_MS, sicboPay} from '../../src/games/sicbo/rules'
 import {expected, openTable} from '../table'
@@ -26,6 +27,8 @@ describe('骰寶', () => {
     t.act({a: 'bet', k: 'big', n: 100})
     t.act({a: 'go'})
     t.wait(ROLL_MS)
-    expect(t.wallet).toBe(890 + 10 * SICBO.triple)
+    // 兩注合計淨贏超過 5 倍，再加碼
+    const back = 10 * SICBO.triple
+    expect(t.wallet).toBe(890 + back + (back - 110) * HOT.rate)
   })
 })

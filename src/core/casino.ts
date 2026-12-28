@@ -1,4 +1,4 @@
-import {DAY_MS, FLOORS, goalOf, limitOf, type Limit, NORMAL_DAYS, START_CHIPS, TICKETS, TIMING, WALLET_MAX} from '../config/balance'
+import {DAY_MS, FLOORS, goalOf, HOT, limitOf, type Limit, NORMAL_DAYS, START_CHIPS, TICKETS, TIMING, WALLET_MAX} from '../config/balance'
 import {BIG_WIN, CHALLENGES, CHALLENGES_PER_DAY, UNDERDOG, type ChallengeId} from '../config/challenges'
 import {gameInfo, type GameId} from '../config/games'
 import {chipPrice, FX, itemInfo, ITEMS, type ItemId} from '../config/items'
@@ -52,7 +52,7 @@ export interface LogEntry {
   stake?: number
   /** 淨輸贏；還沒開獎時沒有這一欄 */
   net?: number
-  /** 道具加減的部分，已經算在 net 裡 */
+  /** 高倍加碼與道具加減的部分，已經算在 net 裡 */
   bonus?: string
   text?: string
 }
@@ -284,7 +284,8 @@ export class Casino {
     const effects = applyItems(s.bag, {
       stake, net: base, kind: gameInfo(id).kind, allIn, wins: luck.wins, losses: luck.losses, mates, first: !luck.games.has(id), goal: s.goal
     })
-    const extra = effects.reduce((a, e) => a + e.amount, 0)
+    const hot = base >= stake * HOT.odds ? Math.floor(base * HOT.rate + 1e-6) : 0
+    const extra = hot + effects.reduce((a, e) => a + e.amount, 0)
     s.wallet = Math.min(WALLET_MAX, s.wallet + extra)
     const net = base + extra
     luck.games.add(id)
@@ -309,7 +310,7 @@ export class Casino {
     }
     this.count(slot, net)
     this.meterOf(slot)?.bet(id, stake, base, net, allIn, mates)
-    this.log({slot, game: id, stake, net, ...(extra ? {bonus: effects.map(e => `${itemInfo(e.id).name} +${fmt(e.amount)}`).join('、')} : {})})
+    this.log({slot, game: id, stake, net, ...(extra ? {bonus: [...(hot ? [`高倍加碼 +${fmt(hot)}`] : []), ...effects.map(e => `${itemInfo(e.id).name} +${fmt(e.amount)}`)].join('、')} : {})})
     this.unlock()
     this.dirty.add('shared')
   }

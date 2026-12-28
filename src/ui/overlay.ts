@@ -1,4 +1,4 @@
-import {NORMAL_DAYS} from '../config/balance'
+import {HOT, NORMAL_DAYS} from '../config/balance'
 import {MAX_PLAYERS} from '../config/app'
 import {sound} from '../audio/sound'
 import type {Mode, Report, Shared} from '../core/casino'
@@ -89,6 +89,7 @@ export class Overlay {
       {class: 'card lobby'},
       h('h2', {}, isHost ? '選擇模式，開始營業' : '等房主選模式'),
       h('p', {}, '大家共用一個錢包，一起賭、一起輸。每天收工時錢包要達到目標金額，沒達到就結束；達標不會扣錢。'),
+      h('p', {}, `目標每天大約成長三成五，只押一倍很難跟上。淨贏達下注 ${HOT.odds} 倍以上，會再加碼 ${HOT.rate * 100}%。`),
       h('p', {class: 'here'}, `已到 ${here.length}／${MAX_PLAYERS} 人：`, ...here.map(p => h('b', {style: `color:${PLAYER_COLORS[p.slot]}`}, name(p.slot)))),
       isHost ? this.modeButtons() : h('p', {class: 'hint'}, '房主選好後就會開始第 1 天。'),
       h('p', {class: 'hint'}, isHost ? '請等朋友到齊再開始，開始後就不能再加入了。' : '')
