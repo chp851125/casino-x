@@ -7,7 +7,7 @@ import {applyItems, type Bag, type Outcome} from '../src/core/items'
 import {seeded} from '../src/core/rng'
 import {roundGame} from '../src/games/round'
 
-const win: Outcome = {stake: 100, net: 100, kind: 'machine', allIn: false, wins: 0, losses: 0, minBet: 10, mates: false, first: false, goal: 1e6}
+const win: Outcome = {stake: 100, net: 100, kind: 'machine', allIn: false, wins: 0, losses: 0, mates: false, first: false, goal: 1e6}
 const lose: Outcome = {...win, net: -100}
 const fire = (id: ItemId, o: Outcome, uses = 2) => {
   const bag: Bag = {[id]: uses}
@@ -46,8 +46,8 @@ describe('道具效果', () => {
     expect(fire('cushion', win)).toEqual([0, 2])
     expect(fire('allin', lose)).toEqual([0, 2])
     expect(fire('allin', {...lose, allIn: true})).toEqual([25, 1])
-    expect(fire('small', lose)).toEqual([0, 2])
-    expect(fire('small', {...lose, stake: 20, net: -20})).toEqual([7, 1])
+    expect(fire('small', {...lose, goal: 900})).toEqual([0, 2])
+    expect(fire('small', {...lose, goal: 1000})).toEqual([35, 1])
     expect(fire('taster', lose)).toEqual([0, 2])
     expect(fire('taster', {...lose, first: true})).toEqual([50, 1])
   })
@@ -160,16 +160,15 @@ describe('商店與使用道具', () => {
     t.s.bag = {amulet: 1}
     t.round(0, 1000, 0)
     t.wait(100)
-    expect([t.s.wallet, t.s.phase]).toEqual([10 * FX.amulet, 'day'])
+    expect([t.s.wallet, t.s.phase]).toEqual([500 * FX.amulet, 'day'])
   })
-  it('收工結算才輸光時，保底護符也會生效', () => {
+  it('收工結算才輸光時，保底護符也會補，但只補一部分，不會直接達標', () => {
     const t = open()
     t.s.goal = 100
-    t.s.minBet = 100
     t.s.bag = {amulet: 1}
     t.c.act(0, 'roulette', {a: 'bet', k: 'x0', n: 1000})
     t.ready()
-    expect([t.s.phase, t.s.wallet]).toEqual(['night', 100 * FX.amulet])
+    expect([t.s.phase, t.s.wallet]).toEqual(['over', 100 * FX.amulet])
   })
   it('用籌碼買道具時，錢包至少留一次最低下注', () => {
     const t = open()
@@ -182,14 +181,14 @@ describe('商店與使用道具', () => {
   })
   it('下注再收回不能刷挑戰，開獎後才算', () => {
     const t = open()
-    t.s.challenges = [{id: 'volume', have: 0, need: 60, done: false}, {id: 'games', have: 0, need: 4, done: false}]
+    t.s.challenges = [{id: 'volume', have: 0, need: 2, done: false}, {id: 'games', have: 0, need: 4, done: false}]
     for (let i = 0; i < 5; i++) {
       t.c.act(0, 'roulette', {a: 'bet', k: 'x0', n: 500})
       t.c.act(0, 'roulette', {a: 'undo'})
     }
     expect([t.s.wallet, t.s.challenges[0].have, t.s.challenges[1].have]).toEqual([1000, 0, 0])
     t.round(0, 100, 0)
-    expect([t.s.challenges[0].have, t.s.challenges[1].have]).toEqual([10, 1])
+    expect([t.s.challenges[0].have, t.s.challenges[1].have]).toEqual([0.2, 1])
   })
   it('全下輸掉時保險箱生效，紀錄看得到道具', () => {
     const t = open()
