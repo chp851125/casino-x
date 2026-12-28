@@ -6,7 +6,7 @@
 - [ ] 4. 1F 第一批
   - [x] slots 拉霸機
   - [x] roulette 輪盤
-  - [ ] sicbo 骰寶
+  - [x] sicbo 骰寶
   - [ ] wheel 幸運大轉盤
   - [ ] hi-lo 猜大小連莊
 - [ ] 5. day-cycle：模式、計時、目標、樓層、結算、重開
