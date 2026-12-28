@@ -24,7 +24,7 @@
   - [x] plinko 彈珠落球
   - [ ] keno 基諾
   - [ ] bingo 賓果
-  - [ ] pachinko 柏青哥
+  - [x] pachinko 柏青哥
 - [ ] 9. 3F
   - [ ] baccarat 百家樂
   - [ ] craps 花旗骰
