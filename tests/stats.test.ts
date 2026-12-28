@@ -15,7 +15,7 @@ const toy = roundGame<string>({
 })
 function open(players = 2) {
   let now = 5000
-  const c = new Casino({games: {roulette: toy}, rng: seeded(1), clock: () => now})
+  const c = new Casino({games: {roulette: toy}, rng: seeded(1), clock: () => now, limit: () => ({min: 10, max: Infinity, chips: []})})
   for (let i = 0; i < players; i++) c.join(i, `玩家${i}`, `c${i}`)
   c.start('endless')
   c.s.goal = 1

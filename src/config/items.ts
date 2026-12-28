@@ -38,7 +38,7 @@ export const FX = {
   comebackNeed: 3,
   comeback: 0.4,
   /** 小額注：今天目標的幾成以內 */
-  smallMax: 0.1,
+  smallMax: 0.05,
   small: 0.35,
   team: 0.1,
   taster: 0.5,
@@ -64,7 +64,7 @@ export const ITEMS: ItemInfo[] = [
   {id: 'scarf', name: '幸運圍巾', icon: '巾', desc: `下 1 次贏錢，獲利多 ${pc(FX.scarf)}`, tickets: 1, price: 8, uses: 1, max: 5, kind: 'auto'},
   {id: 'deposit', name: '一日定存單', icon: '存', desc: `明天開工時，錢包入帳明天目標的 ${pc(FX.deposit)}`, tickets: 2, price: 10, uses: 1, max: 1, kind: 'next'},
   {id: 'amulet', name: '保底護符', icon: '符', desc: `籌碼全部輸光時，補回今天目標的 ${pc(FX.amulet)}`, tickets: 2, price: 10, uses: 1, max: 2, kind: 'auto'},
-  {id: 'allin', name: '全下保險箱', icon: '箱', desc: `下 1 次全下輸掉時，退回 ${pc(FX.allin)}`, tickets: 2, price: 12, uses: 1, max: 3, kind: 'auto'},
+  {id: 'allin', name: '押滿保險箱', icon: '箱', desc: `下 1 次押滿上限或全下輸掉時，退回 ${pc(FX.allin)}`, tickets: 2, price: 12, uses: 1, max: 3, kind: 'auto'},
   {id: 'streak', name: '連勝獎章', icon: '勝', desc: `同一人連贏 ${FX.streakNeed} 次起，獲利多 ${pc(FX.streak)}，共 5 次`, tickets: 1, price: 8, uses: 5, max: 15, kind: 'auto'},
   {id: 'comeback', name: '逆轉手帕', icon: '逆', desc: `連輸 ${FX.comebackNeed} 次後的下一次贏錢，獲利多 ${pc(FX.comeback)}，共 3 次`, tickets: 1, price: 8, uses: 3, max: 9, kind: 'auto'},
   {id: 'small', name: '小賭怡情卡', icon: '怡', desc: `今天目標 ${pc(FX.smallMax)} 以內的注輸掉時，退回 ${pc(FX.small)}，共 10 次`, tickets: 1, price: 4, uses: 10, max: 30, kind: 'auto'},

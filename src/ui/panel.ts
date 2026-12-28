@@ -66,7 +66,7 @@ export class Panel {
   constructor() {
     const half = h('button', {type: 'button', onClick: () => this.setAmount(Math.floor(this.amount / 2))}, '½')
     const twice = h('button', {type: 'button', onClick: () => this.setAmount(this.amount * 2)}, '×2')
-    const all = h('button', {type: 'button', class: 'allin', onClick: () => this.setAmount(this.wallet)}, '全下')
+    const all = h('button', {type: 'button', class: 'allin', onClick: () => this.setAmount(this.wallet)}, '押滿')
     this.input.addEventListener('change', () => this.setAmount(Number(this.input.value.replace(/[^\d]/g, ''))))
     this.input.addEventListener('focus', () => this.input.select())
     this.input.addEventListener('keydown', e => e.key === 'Enter' && this.input.blur())
@@ -177,8 +177,8 @@ export class Panel {
   draw(d: PanelData) {
     if (!this.game) return
     const {stage: u, pen: p} = this
-    const limit = limitOf(gameInfo(this.game).floor)
-    if (this.changed('limit', this.game)) {
+    const limit = limitOf(gameInfo(this.game).floor, d.shared.goal)
+    if (this.changed('limit', `${this.game}${limit.max}`)) {
       ;({min: this.min, max: this.max} = limit)
       this.wallet = d.wallet
       this.coins.replaceChildren(

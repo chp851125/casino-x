@@ -225,26 +225,29 @@ export class Casino {
     if (s.wallet <= 0) return '共用錢包已經空了'
     if (amount > s.wallet) return `錢包只剩 ${fmt(s.wallet)}`
     const open = t.open.get(slot)
+    const {min, max} = this.limit(id)
+    const total = (open?.stake ?? 0) + amount
     if (!follow) {
-      const {min, max} = this.limit(id)
       if (amount < min && amount !== s.wallet) return s.wallet < min ? `錢包低於這桌的最低下注，只能全下 ${fmt(s.wallet)}` : `這桌最低下注是 ${fmt(min)}`
-      if ((open?.stake ?? 0) + amount > max) return `這桌每人最多押 ${fmt(max)}，想押更大請往樓上走`
+      if (total > max) return `這桌每人最多押 ${fmt(max)}${gameInfo(id).floor < 3 ? '，想押更大請往樓上走' : ''}`
     }
     s.wallet -= amount
+    // 押滿上限或把錢包押光都算
+    const allIn = s.wallet === 0 || total >= max
     if (open) {
-      open.stake += amount
-      open.entry.stake = open.stake
-      open.allIn ||= s.wallet === 0
+      open.stake = total
+      open.entry.stake = total
+      open.allIn ||= allIn
     } else {
       const entry = this.log({slot, game: id, stake: amount})
-      t.open.set(slot, {stake: amount, entry, allIn: s.wallet === 0})
+      t.open.set(slot, {stake: amount, entry, allIn})
     }
     this.dirty.add('shared')
     return null
   }
 
   private limit(id: GameId): Limit {
-    return this.opt.limit?.(id) ?? limitOf(gameInfo(id).floor)
+    return this.opt.limit?.(id) ?? limitOf(gameInfo(id).floor, this.s.goal)
   }
 
   private refund(t: Table, slot: number, amount: number) {
@@ -438,7 +441,7 @@ export class Casino {
     for (const f of FLOORS)
       if (f.floor > s.floor && f.floor <= s.booked) {
         s.floor = f.floor
-        this.log({slot: -1, text: `${f.floor}F 開放！每注 ${range(f)}`})
+        this.log({slot: -1, text: `${f.floor}F 開放！每注 ${range(limitOf(f.floor, s.goal))}`})
       }
   }
 

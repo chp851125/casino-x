@@ -46,8 +46,8 @@ describe('道具效果', () => {
     expect(fire('cushion', win)).toEqual([0, 2])
     expect(fire('allin', lose)).toEqual([0, 2])
     expect(fire('allin', {...lose, allIn: true})).toEqual([25, 1])
-    expect(fire('small', {...lose, goal: 900})).toEqual([0, 2])
-    expect(fire('small', {...lose, goal: 1000})).toEqual([35, 1])
+    expect(fire('small', {...lose, goal: 1900})).toEqual([0, 2])
+    expect(fire('small', {...lose, goal: 2000})).toEqual([35, 1])
     expect(fire('taster', lose)).toEqual([0, 2])
     expect(fire('taster', {...lose, first: true})).toEqual([50, 1])
   })
@@ -69,7 +69,7 @@ describe('道具效果', () => {
 const toy = roundGame<string>({id: 'roulette', rules: [], odds: [], revealMs: 0, valid: k => /^x\d+$/.test(k), roll: () => '', pay: b => Number(b.key.slice(1))})
 function open(mode = 'normal', players = 2) {
   let now = 0
-  const c = new Casino({games: {roulette: toy}, rng: seeded(3), clock: () => now})
+  const c = new Casino({games: {roulette: toy}, rng: seeded(3), clock: () => now, limit: () => ({min: 10, max: Infinity, chips: []})})
   for (let i = 0; i < players; i++) c.join(i, `玩家${i}`, `c${i}`)
   c.start(mode)
   // 固定目標，調整平衡數值時測試不用跟著改
@@ -194,7 +194,7 @@ describe('商店與使用道具', () => {
     t.s.bag = {allin: 1}
     t.round(0, 1000, 0)
     expect(t.s.wallet).toBe(250)
-    expect(t.s.log.findLast(e => e.net !== undefined)).toMatchObject({net: -750, bonus: '全下保險箱 +250'})
+    expect(t.s.log.findLast(e => e.net !== undefined)).toMatchObject({net: -750, bonus: '押滿保險箱 +250'})
   })
 })
 

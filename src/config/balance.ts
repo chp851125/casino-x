@@ -8,13 +8,18 @@ export interface Limit {
   max: number
   chips: number[]
 }
-/** 樓層門檻與下注範圍：越往上押得越大，三樓沒有上限。 */
+/** 樓層門檻與下注範圍：越往上押得越大；上限要小，開場押滿贏一把才不會直接領先好幾天。 */
 export const FLOORS: ({floor: 1 | 2 | 3; unlock: number} & Limit)[] = [
-  {floor: 1, unlock: 0, min: 10, max: 1_000, chips: [10, 50, 100, 500, 1_000]},
-  {floor: 2, unlock: 5_000, min: 50, max: 10_000, chips: [50, 200, 1_000, 5_000, 10_000]},
-  {floor: 3, unlock: 25_000, min: 200, max: Infinity, chips: [200, 1_000, 5_000, 20_000, 100_000]}
+  {floor: 1, unlock: 0, min: 10, max: 100, chips: [10, 20, 50, 100]},
+  {floor: 2, unlock: 2_500, min: 50, max: 500, chips: [50, 100, 200, 500]},
+  {floor: 3, unlock: 6_000, min: 200, max: 2_000, chips: [200, 500, 1_000, 2_000]}
 ]
-export const limitOf = (floor: 1 | 2 | 3): Limit => FLOORS[floor - 1]
+/** 三樓上限至少是當天目標的幾成；無限模式目標會一直變大，固定上限會追不上。 */
+const TOP_SHARE = 0.25
+export function limitOf(floor: 1 | 2 | 3, goal: number): Limit {
+  const f = FLOORS[floor - 1]
+  return floor < 3 ? f : {...f, max: Math.max(f.max, Math.floor((goal * TOP_SHARE) / 100) * 100)}
+}
 
 /** 每天收工時錢包要達到的金額，只看有沒有達到、不扣錢；一律高於起始籌碼，不賭就過不了；無限模式超過 12 天後，每天再乘上 GOAL_GROWTH。 */
 export const GOALS = [1_200, 1_300, 1_500, 1_700, 2_000, 2_400, 2_900, 3_500, 4_300, 5_300, 6_500, 8_000]
