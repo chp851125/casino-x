@@ -31,7 +31,7 @@ const MAIN: Rule[] = [
 
 /** 條件比較嚴、比較有故事的，優先發。 */
 const RARE: Rule[] = [
-  {name: '梭哈戰神', score: s => s.allIns, why: s => `把錢包全押了 ${s.allIns} 次`},
+  {name: '梭哈戰神', score: s => when(s.allIns >= 3, s.allIns), why: s => `押滿上限或全下 ${s.allIns} 次`},
   {name: '浴火鳳凰', score: s => when(netOf(s) > 0 && -s.low >= s.staked * 0.2, -s.low), why: s => `最慘輸到 ${fmt(-s.low)}，最後還倒贏`},
   {name: '煮熟的鴨子', score: s => when(netOf(s) < 0 && s.high >= s.staked * 0.2, s.high), why: s => `一度贏到 ${fmt(s.high)}，最後飛了`},
   {name: '雲霄飛車', score: s => when(s.bets >= 8 && s.high - s.low >= s.staked * 0.5, s.high - s.low), why: s => `最高和最低差了 ${fmt(s.high - s.low)}`},

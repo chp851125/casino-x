@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {DAY_MS, FLOORS, GOALS, goalOf, NORMAL_DAYS, START_CHIPS, TICKETS, TIMING} from '../src/config/balance'
+import {DAY_MS, FLOORS, GOALS, goalOf, limitOf, NORMAL_DAYS, START_CHIPS, TICKETS, TIMING} from '../src/config/balance'
 import type {Mode} from '../src/core/casino'
 import {Casino} from '../src/core/casino'
 import {seeded} from '../src/core/rng'
@@ -177,7 +177,7 @@ describe('一天的流程', () => {
 
   it('無限模式達標後隔天才開放樓層，之後輸掉也不會關', () => {
     const t = open('endless')
-    t.bet(0, 1000, FLOORS[1].unlock / 1000)
+    t.bet(0, 500, (FLOORS[1].unlock - 500) / 500)
     t.wait(TIMING.betMs)
     t.wait(1000)
     expect([t.s.wallet, t.s.floor, t.s.booked]).toEqual([FLOORS[1].unlock, 1, 2])
@@ -194,7 +194,7 @@ describe('一天的流程', () => {
     expect([t.s.day, t.s.floor]).toEqual([3, 2])
   })
 
-  it('每層樓的下注範圍不同：越往上越大，三樓沒有上限', () => {
+  it('每層樓的下注範圍不同，越往上越大', () => {
     for (let i = 1; i < 3; i++) {
       expect(FLOORS[i].min).toBeGreaterThan(FLOORS[i - 1].min)
       expect(FLOORS[i].max).toBeGreaterThan(FLOORS[i - 1].max)
@@ -206,13 +206,23 @@ describe('一天的流程', () => {
     c.start('endless')
     c.s.wallet = 1e6
     const bet = (id: string, n: number) => c.act(0, id, {a: 'bet', k: 'x2', n})
-    ids.forEach((id, i) => expect(bet(id, FLOORS[i].min - 1)).toContain('最低'))
-    expect(bet('roulette', 600)).toBeNull()
-    expect(bet('roulette', 401)).toContain('最多')
-    expect(bet('roulette', 400)).toBeNull()
-    expect(bet('keno', 10_001)).toContain('最多')
-    expect(bet('keno', 10_000)).toBeNull()
-    expect(bet('baccarat', c.s.wallet)).toBeNull()
+    ids.forEach((id, i) => {
+      const {min, max} = FLOORS[i]
+      expect(bet(id, min - 1)).toContain('最低')
+      expect(bet(id, max + 1)).toContain('最多')
+      expect(bet(id, max - min)).toBeNull()
+      expect(bet(id, min + 1)).toContain('最多')
+      expect(bet(id, min)).toBeNull()
+    })
+  })
+
+  it('開場押滿贏一把，一個人還到不了第 1 天的目標', () => {
+    expect(START_CHIPS + limitOf(1, goalOf(1)).max).toBeLessThan(goalOf(1))
+  })
+
+  it('一般模式三樓上限固定；無限模式後期跟著目標提高，才追得上', () => {
+    for (let d = 1; d <= NORMAL_DAYS; d++) expect(limitOf(3, goalOf(d)).max).toBe(FLOORS[2].max)
+    expect(limitOf(3, goalOf(30)).max).toBeGreaterThanOrEqual(goalOf(30) * 0.24)
   })
 
   it('無限模式不限時', () => {

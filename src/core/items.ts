@@ -10,7 +10,7 @@ export interface Outcome {
   /** 道具生效前的淨輸贏 */
   net: number
   kind: GameKind
-  /** 下注後錢包歸零 */
+  /** 押滿上限，或下注後錢包歸零 */
   allIn: boolean
   /** 這次之前連贏、連輸的次數 */
   wins: number
