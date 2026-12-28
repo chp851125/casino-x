@@ -23,7 +23,7 @@
   - [x] dragon-gate 射龍門
   - [x] plinko 彈珠落球
   - [x] keno 基諾
-  - [ ] bingo 賓果
+  - [x] bingo 賓果
   - [x] pachinko 柏青哥
 - [ ] 9. 3F
   - [ ] baccarat 百家樂
