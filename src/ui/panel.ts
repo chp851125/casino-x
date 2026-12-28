@@ -1,4 +1,4 @@
-import {CHIP_STEPS} from '../config/balance'
+import {limitOf} from '../config/balance'
 import {gameInfo, type GameId} from '../config/games'
 import {sound} from '../audio/sound'
 import {fmt, short, signed} from '../core/money'
@@ -20,7 +20,6 @@ export interface PanelData {
   now: number
   me: number
   wallet: number
-  minBet: number
   view: unknown
   /** 這一桌的人 */
   seated: number[]
@@ -53,6 +52,7 @@ export class Panel {
   private input = h('input', {type: 'text', inputmode: 'numeric', 'aria-label': '下注金額', maxlength: 20})
   private amount = 10
   private min = 0
+  private max = Infinity
   private wallet = 0
   private stage: Stage
   private scale = 1
@@ -161,7 +161,8 @@ export class Panel {
   private setAmount(n: number) {
     // 錢包不夠最低下注時只能全下
     const low = Math.min(this.min, this.wallet)
-    this.amount = Math.max(low, Math.min(Number.isFinite(n) ? Math.floor(n) : low, Math.max(low, this.wallet)))
+    const high = Math.max(low, Math.min(this.wallet, this.max))
+    this.amount = Math.max(low, Math.min(Number.isFinite(n) ? Math.floor(n) : low, high))
     this.input.value = fmt(this.amount)
     for (const c of this.coins.children) c.classList.toggle('on', Number((c as HTMLElement).dataset.n) === this.amount)
   }
@@ -176,18 +177,19 @@ export class Panel {
   draw(d: PanelData) {
     if (!this.game) return
     const {stage: u, pen: p} = this
-    if (this.changed('min', String(d.minBet))) {
-      this.min = d.minBet
+    const limit = limitOf(gameInfo(this.game).floor)
+    if (this.changed('limit', this.game)) {
+      ;({min: this.min, max: this.max} = limit)
       this.wallet = d.wallet
       this.coins.replaceChildren(
-        ...CHIP_STEPS.map((k, i) =>
-          h('button', {type: 'button', class: 'coin', style: `--c:${COIN_COLORS[i]}`, 'data-n': k * d.minBet, onClick: () => {
+        ...limit.chips.map((n, i) =>
+          h('button', {type: 'button', class: 'coin', style: `--c:${COIN_COLORS[i]}`, 'data-n': n, onClick: () => {
             sound.play('chip')
-            this.setAmount(k * d.minBet)
-          }}, short(k * d.minBet))
+            this.setAmount(n)
+          }}, short(n))
         )
       )
-      this.setAmount(Math.max(this.amount, d.minBet))
+      this.setAmount(this.amount)
     }
     if (this.wallet !== d.wallet) {
       // 原本選全下時，錢包變動後不跟著變大；不夠時才縮小
@@ -204,7 +206,7 @@ export class Panel {
     u.me = d.me
     u.amount = this.amount
     u.wallet = d.wallet
-    u.minBet = d.minBet
+    u.minBet = limit.min
     u.name = d.name
     u.zones = []
     p.c.clearRect(0, 0, W, H)

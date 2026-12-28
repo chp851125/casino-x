@@ -75,7 +75,6 @@ function open(mode = 'normal', players = 2) {
   // 固定目標，調整平衡數值時測試不用跟著改
   c.s.goal = 500
   c.s.wallet = 1000
-  c.s.minBet = 10
   c.s.challenges = []
   const wait = (ms: number) => {
     now += ms

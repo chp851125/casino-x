@@ -1,9 +1,9 @@
 import './ui/style.css'
-import {FLOORS} from './config/balance'
+import {FLOORS, limitOf} from './config/balance'
 import {gameInfo} from './config/games'
 import type {Shared} from './core/casino'
 import {floorTop, spawnPoint} from './core/map'
-import {fmt, signed} from './core/money'
+import {fmt, range, signed} from './core/money'
 import {Client} from './game/client'
 import {CLOSE_TEXT} from './net/session'
 import {connectTrystero} from './net/trysteroTransport'
@@ -251,8 +251,8 @@ window.addEventListener('popstate', () => {
 function gateText(s: Shared): string {
   const f = FLOORS.find(q => q.floor === world.gateNear)
   if (!f) return ''
-  if (s.booked >= f.floor) return `${f.floor}F 已達標，明天開工開放`
-  return `${f.floor}F 未開放：共用錢包達到 ${fmt(f.unlock)}${s.mode === 'endless' ? '，隔天開工' : ' '}就會開放（還差 ${fmt(f.unlock - s.wallet)}）`
+  if (s.booked >= f.floor) return `${f.floor}F 已達標，明天開工開放，每注 ${range(f)}`
+  return `${f.floor}F 未開放：共用錢包達到 ${fmt(f.unlock)}${s.mode === 'endless' ? '，隔天開工' : ' '}就會開放（還差 ${fmt(f.unlock - s.wallet)}），每注 ${range(f)}`
 }
 
 let last = performance.now()
@@ -273,9 +273,9 @@ function frame(now: number) {
   if (s) hud?.tick(s, client!.now)
   if (panel.game && s)
     panel.draw({
-      now: client!.now, me: client!.slot, wallet: s.wallet, minBet: s.minBet, shared: s, view: client!.tables.get(panel.game), log: s.log, name: nameOf,
+      now: client!.now, me: client!.slot, wallet: s.wallet, shared: s, view: client!.tables.get(panel.game), log: s.log, name: nameOf,
       seated: s.players.filter(p => p.on && s.seats[p.slot] === panel.game).map(p => p.slot),
-      status: `錢包 ${fmt(s.wallet)}　今天目標 ${fmt(s.goal)}　最低下注 ${fmt(s.minBet)}　${clockText(s, client!.now)}`
+      status: `錢包 ${fmt(s.wallet)}　今天目標 ${fmt(s.goal)}　這桌每注 ${range(limitOf(gameInfo(panel.game).floor))}　${clockText(s, client!.now)}`
     })
   else world.draw(now)
   const near = world.active ? world.near : null
@@ -284,7 +284,7 @@ function frame(now: number) {
   const key = near?.id ?? gate
   if (key && prompt.dataset.id !== key) {
     prompt.dataset.id = key
-    prompt.replaceChildren(...(near ? [h('kbd', {}, 'E'), `玩${gameInfo(near.id).name}`] : [gate]))
+    prompt.replaceChildren(...(near ? [h('kbd', {}, 'E'), `玩${gameInfo(near.id).name}（每注 ${range(limitOf(near.floor))}）`] : [gate]))
   }
 }
 requestAnimationFrame(frame)
