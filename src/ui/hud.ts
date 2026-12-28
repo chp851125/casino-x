@@ -1,3 +1,4 @@
+import {NORMAL_DAYS} from '../config/balance'
 import {gameInfo} from '../config/games'
 import {sound} from '../audio/sound'
 import type {Shared} from '../core/casino'
@@ -6,7 +7,15 @@ import {PLAYER_COLORS} from '../render/theme'
 import {h} from './dom'
 
 export interface HudActions {
+  onEnd(): void
   onLeave(): void
+}
+
+export function clockText(s: Shared, now: number): string {
+  if (s.phase !== 'day') return '--:--'
+  if (s.endsAt === null) return '不限時'
+  const left = Math.max(0, Math.ceil((s.endsAt - now) / 1000))
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
 }
 
 /** 地圖上的固定資訊：錢包、隊友、即時紀錄、房號。 */
@@ -14,6 +23,8 @@ export class Hud {
   readonly root = h('div', {id: 'hud', hidden: true})
   private wallet = h('b', {class: 'wallet'})
   private info = h('div', {class: 'info'})
+  private clock = h('b', {class: 'clock'})
+  private end = h('button', {type: 'button', class: 'end'})
   private players = h('div', {class: 'players'})
   private feed = h('ol', {class: 'feed'})
   private mute = h('button', {type: 'button', onClick: () => {
@@ -32,8 +43,9 @@ export class Hud {
       setTimeout(() => (copy.textContent = `房號 ${roomId}`), 1500)
     }}, `房號 ${roomId}`)
     this.paintMute()
+    this.end.addEventListener('click', () => actions.onEnd())
     this.root.append(
-      h('div', {class: 'card purse'}, h('i', {class: 'coin-icon'}), h('div', {}, h('small', {}, '共用錢包'), this.wallet), this.info),
+      h('div', {class: 'card purse'}, h('i', {class: 'coin-icon'}), h('div', {}, h('small', {}, '共用錢包'), this.wallet), this.info, h('div', {class: 'timer'}, this.clock, this.end)),
       h('div', {class: 'corner'}, copy, this.mute, h('button', {type: 'button', onClick: () => actions.onLeave()}, '離開')),
       this.players,
       h('div', {class: 'card log'}, h('h3', {}, '即時紀錄'), this.feed)
@@ -44,9 +56,28 @@ export class Hud {
     this.mute.textContent = sound.muted ? '音效：關' : '音效：開'
   }
 
-  update(s: Shared, name: (slot: number) => string) {
+  /** 每幀呼叫，只更新剩餘時間。 */
+  tick(s: Shared, now: number) {
+    const text = clockText(s, now)
+    if (this.clock.textContent === text) return
+    this.clock.textContent = text
+    const left = s.endsAt === null ? Infinity : s.endsAt - now
+    this.clock.classList.toggle('hurry', left < 31_000)
+    if (s.phase === 'day' && left > 29_000 && left < 30_000) sound.play('bell', 5000)
+    if (s.phase === 'day' && left < 10_000) sound.play('tick')
+  }
+
+  update(s: Shared, me: number, name: (slot: number) => string) {
     this.wallet.textContent = fmt(s.wallet)
-    this.info.replaceChildren(h('span', {}, `最低下注 ${fmt(s.minBet)}`))
+    const open = s.phase === 'day'
+    const online = s.players.filter(p => p.on).length
+    this.info.replaceChildren(
+      h('span', {}, s.day ? `第 ${s.day} 天${s.mode === 'normal' ? `／${NORMAL_DAYS}` : '・無限'}` : '尚未開始'),
+      h('span', {class: s.wallet >= s.goal ? 'win' : ''}, `今天要還 ${fmt(s.goal)}`),
+      h('span', {}, `最低下注 ${fmt(s.minBet)}`)
+    )
+    this.end.hidden = !open
+    this.end.textContent = `${s.ready.includes(me) ? '取消' : '結束今天'}${online > 1 ? ` ${s.ready.length}/${online}` : ''}`
     this.players.replaceChildren(
       ...s.players.map(p =>
         h('div', {class: `card${p.on ? '' : ' off'}`}, h('b', {style: `color:${PLAYER_COLORS[p.slot]}`}, name(p.slot)), h('small', {}, !p.on ? '斷線' : s.seats[p.slot] ? `在玩${gameInfo(s.seats[p.slot]!).name}` : '在大廳'))

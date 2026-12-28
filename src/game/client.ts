@@ -1,5 +1,5 @@
 import type {GameId} from '../config/games'
-import {Casino, type Shared} from '../core/casino'
+import {Casino, type Mode, type Shared} from '../core/casino'
 import {RULES} from '../games/registry'
 import type {RosterEntry} from '../net/protocol'
 import {Session, type CloseReason, type SessionState} from '../net/session'
@@ -10,6 +10,8 @@ import {startTicker} from './ticker'
 type Ask =
   | {t: 'a'; g: GameId; a: object}
   | {t: 'sit'; g: GameId | null}
+  | {t: 'ready'}
+  | {t: 'start'; mode: Mode}
 
 export interface ClientEvents {
   onState(state: SessionState, reason?: CloseReason): void
@@ -76,6 +78,12 @@ export class Client {
   sit(g: GameId | null) {
     this.ask({t: 'sit', g})
   }
+  ready() {
+    this.ask({t: 'ready'})
+  }
+  start(mode: Mode) {
+    this.ask({t: 'start', mode})
+  }
   move(x: number, y: number) {
     this.session.send({t: 'p', x: Math.round(x), y: Math.round(y)})
   }
@@ -99,6 +107,10 @@ export class Client {
       case 'sit':
         c.sit(slot, m.g)
         return null
+      case 'ready':
+        return c.toggleReady(slot)
+      case 'start':
+        return slot === 0 ? c.start(m.mode) : '只有房主能開始'
     }
     return null
   }

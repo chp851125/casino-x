@@ -9,9 +9,14 @@ export function openTable(rules: GameRules, {seed = 1, wallet = 1_000_000, playe
   const casino = new Casino({games: {[rules.id]: rules}, rng: rng ?? seeded(seed), clock: () => now})
   for (let i = 0; i < players; i++) {
     casino.join(i, `玩家${i}`, `c${i}`)
-    casino.sit(i, rules.id)
   }
+  // 用無限模式，時間不會自己到
+  casino.start('endless')
+  for (let i = 0; i < players; i++) casino.sit(i, rules.id)
+  casino.s.log = []
   casino.s.wallet = wallet
+  // 當作樓層都解鎖過，最低下注才會固定在 10
+  casino.s.floor = 3
   const id: GameId = rules.id
   return {
     casino,

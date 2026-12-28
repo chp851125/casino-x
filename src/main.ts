@@ -1,7 +1,7 @@
 import './ui/style.css'
 import {gameInfo} from './config/games'
 import {floorTop, spawnPoint} from './core/map'
-import {signed} from './core/money'
+import {fmt, signed} from './core/money'
 import {Client} from './game/client'
 import {CLOSE_TEXT} from './net/session'
 import {connectTrystero} from './net/trysteroTransport'
@@ -10,8 +10,9 @@ import {G, PLAYER_NAMES} from './render/theme'
 import {sound} from './audio/sound'
 import {h} from './ui/dom'
 import {UIS} from './ui/games'
-import {Hud} from './ui/hud'
+import {clockText, Hud} from './ui/hud'
 import {Menu} from './ui/menu'
+import {Overlay} from './ui/overlay'
 import {Panel} from './ui/panel'
 
 const app = document.querySelector<HTMLElement>('#app')!
@@ -20,11 +21,14 @@ const prompt = h('div', {id: 'prompt', class: 'card', hidden: true})
 const toasts = h('div', {id: 'toasts', role: 'status'})
 const world = new WorldScene(canvas)
 const panel = new Panel()
+const overlay = new Overlay({onStart: mode => client?.start(mode), onReady: () => client?.ready()})
 let client: Client | null = null
 let hud: Hud | null = null
 /** 看過的最後一筆輸贏，用來決定哪些要冒浮字 */
 let seenLog = -1
 let sentAt = 0
+/** 目前是第幾天，用來判斷換日 */
+let day = 0
 let sent = {x: 0, y: 0}
 
 function toast(text: string) {
@@ -56,7 +60,7 @@ const menu = new Menu({
       if (entered) return
       entered = true
       menu.hide()
-      hud = new Hud(config.roomId, {onLeave: () => confirmLeave(isHost)})
+      hud = new Hud(config.roomId, {onEnd: () => client?.ready(), onLeave: () => confirmLeave(isHost)})
       hud.root.hidden = false
       app.append(hud.root)
       world.reset()
@@ -84,7 +88,17 @@ const menu = new Menu({
           else if (p.slot !== world.me) world.walkers.delete(p.slot)
         }
         world.seats = s.seats
-        hud?.update(s, nameOf)
+        if (s.floor > world.unlocked) sound.play('gate')
+        world.unlocked = s.floor
+        if (s.phase !== 'day') panel.close()
+        hud?.update(s, c.slot, nameOf)
+        overlay.update(s, c.slot, nameOf)
+        // 新的一天大家回到門口集合
+        if (s.phase === 'day' && s.day !== day) {
+          day = s.day
+          const at = spawnPoint(c.slot)
+          if (world.mine) Object.assign(world.mine, at)
+        } else if (s.phase !== 'day' && s.phase !== 'night') day = 0
         const news = s.log.filter(e => e.net !== undefined)
         const top = news.at(-1)?.id ?? 0
         if (seenLog < 0) seenLog = top
@@ -105,7 +119,7 @@ const menu = new Menu({
     })
     client = c
     if (isHost) enter()
-    if (isHost && c.shared === null) queueMicrotask(() => c.sit(null))
+    if (isHost) queueMicrotask(() => c.sit(null))
   }
 })
 
@@ -118,7 +132,9 @@ function close(message: string) {
   client = null
   hud?.root.remove()
   hud = null
+  overlay.hide()
   seenLog = -1
+  day = 0
   lobbyView()
   menu.show(message)
 }
@@ -126,12 +142,13 @@ function close(message: string) {
 /** 首頁背景：停在一樓大廳的畫面。 */
 function lobbyView() {
   world.reset()
+  world.unlocked = 1
   world.me = 0
   world.put(0, '', 1280, floorTop(1) + 600)
   ;[[850, 660], [420, 650], [1710, 660], [1560, 400], [1010, 420]].forEach(([x, y], i) => world.put(i + 1, '', x, floorTop(1) + y))
 }
 
-app.append(canvas, prompt, panel.root, menu.root, toasts)
+app.append(canvas, prompt, panel.root, overlay.root, menu.root, toasts)
 world.built = id => !!UIS[id]
 world.onOpen = id => {
   if (!panel.open(id)) toast(`${gameInfo(id).name}還在施工，先去別桌看看吧`)
@@ -160,7 +177,7 @@ function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
   const playing = !!client && menu.root.hidden
-  world.active = playing && !panel.game
+  world.active = playing && !panel.game && client?.shared?.phase === 'day'
   world.update(dt)
   const me = world.mine
   if (playing && me && now - sentAt > 100 && (me.x !== sent.x || me.y !== sent.y)) {
@@ -169,11 +186,12 @@ function frame(now: number) {
     client!.move(me.x, me.y)
   }
   const s = client?.shared
+  if (s) hud?.tick(s, client!.now)
   if (panel.game && s)
     panel.draw({
       now: client!.now, me: client!.slot, wallet: s.wallet, minBet: s.minBet, view: client!.tables.get(panel.game), log: s.log, name: nameOf,
       seated: s.players.filter(p => p.on && s.seats[p.slot] === panel.game).map(p => p.slot),
-      status: `錢包 ${s.wallet.toLocaleString('en-US')}　最低下注 ${s.minBet.toLocaleString('en-US')}`
+      status: `錢包 ${fmt(s.wallet)}　今天要還 ${fmt(s.goal)}　最低下注 ${fmt(s.minBet)}　${clockText(s, client!.now)}`
     })
   else world.draw(now)
   const near = world.active ? world.near : null
