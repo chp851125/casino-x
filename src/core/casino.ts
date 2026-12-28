@@ -1,4 +1,4 @@
-import {DAY_MS, FLOORS, goalOf, NORMAL_DAYS, START_CHIPS, TICKETS, TIMING, WALLET_MAX} from '../config/balance'
+import {START, DAY_MS, FLOORS, goalOf, NORMAL_DAYS, startChips, crewScale, TICKETS, TIMING, WALLET_MAX} from '../config/balance'
 import {BIG_WIN, CHALLENGES, CHALLENGES_PER_DAY, UNDERDOG, type ChallengeId} from '../config/challenges'
 import {gameInfo, type GameId} from '../config/games'
 import {chipPrice, FX, itemInfo, ITEMS, type ItemId} from '../config/items'
@@ -62,6 +62,8 @@ export interface Shared {
   phase: Phase
   mode: Mode
   day: number
+  /** 今天開工時的人數，決定目標與樓層門檻 */
+  crew: number
   /** 今天結束的時間（房主時鐘）；無限模式沒有 */
   endsAt: number | null
   goal: number
@@ -118,12 +120,16 @@ interface Luck {
 const newLuck = (): Luck => ({wins: 0, losses: 0, won: false, games: new Set(), regret: 0})
 const newTally = (): Tally => ({won: 0, lost: 0})
 
+/** 明天會用的人數：目前在線上的人。 */
+export const crewOf = (s: Shared) => Math.max(1, s.players.filter(p => p.on).length)
+
 /** 房主端的莊家兼帳房：唯一能改動共用錢包的地方。 */
 export class Casino {
   readonly s: Shared = {
     phase: 'lobby',
     mode: 'normal',
     day: 0,
+    crew: 1,
     endsAt: null,
     goal: 0,
     floor: 1,
@@ -133,7 +139,7 @@ export class Casino {
     challenges: [],
     owed: 0,
     report: null,
-    wallet: START_CHIPS,
+    wallet: startChips(1),
     minBet: FLOORS[0].min,
     players: [],
     past: [],
@@ -153,6 +159,8 @@ export class Casino {
   private played = new Set<GameId>()
   private meters = new Map<PlayerInfo, Meter>()
   private openedAt = 0
+  /** 這一局同時在線最多幾人 */
+  private peak = 1
 
   constructor(private opt: CasinoOptions) {
     this.rng = opt.rng ?? cryptoRng
@@ -345,7 +353,7 @@ export class Casino {
       if (s.tickets < item.tickets) return '票券不夠'
       s.tickets -= item.tickets
     } else {
-      const price = chipPrice(item, goalOf(s.day + 1))
+      const price = chipPrice(item, goalOf(s.day + 1, crewOf(s)))
       if (s.wallet < price) return '籌碼不夠'
       if (s.wallet - price < s.minBet) return `錢包至少要留 ${fmt(s.minBet)}，不然明天沒辦法下注`
       s.wallet -= price
@@ -376,7 +384,7 @@ export class Casino {
       s.endsAt += FX.hourglassMs
       text = `今天延長 ${FX.hourglassMs / 1000} 秒`
     } else {
-      const cut = Math.floor(goalOf(s.day) * (item.id === 'coupon' ? FX.coupon : FX.installment))
+      const cut = Math.floor(goalOf(s.day, s.crew) * (item.id === 'coupon' ? FX.coupon : FX.installment))
       if (s.goal <= cut) return '今天的目標已經不能再少了'
       s.goal -= cut
       if (item.id === 'installment') s.owed += cut
@@ -395,7 +403,7 @@ export class Casino {
   private unlock() {
     const {s} = this
     for (const f of FLOORS)
-      if (f.floor > s.floor && s.wallet >= f.unlock) {
+      if (f.floor > s.floor && s.wallet >= f.unlock * crewScale(s.crew)) {
         s.floor = f.floor
         s.minBet = f.min
         this.log({slot: -1, text: `${f.floor}F 解鎖！最低下注提高到 ${fmt(f.min)}`})
@@ -466,8 +474,9 @@ export class Casino {
   start(mode: unknown): string | null {
     const {s} = this
     if (s.phase === 'day' || s.phase === 'night') return '這一局還沒結束'
-    Object.assign(s, {mode: mode === 'endless' ? 'endless' : 'normal', day: 0, wallet: START_CHIPS, floor: 1, minBet: FLOORS[0].min, tickets: 0, bag: {}, owed: 0, log: [], past: [], report: null})
+    Object.assign(s, {mode: mode === 'endless' ? 'endless' : 'normal', day: 0, wallet: startChips(crewOf(s)), crew: crewOf(s), floor: 1, minBet: FLOORS[0].min, tickets: 0, bag: {}, owed: 0, log: [], past: [], report: null})
     this.meters.clear()
+    this.peak = s.crew
     s.players = s.players.filter(p => p.on).map(p => ({...p, total: newTally()}))
     this.nextDay()
     return null
@@ -477,7 +486,8 @@ export class Casino {
     const {s} = this
     s.day++
     s.phase = 'day'
-    s.goal = goalOf(s.day) + s.owed
+    s.crew = crewOf(s)
+    s.goal = goalOf(s.day, s.crew) + s.owed
     s.owed = 0
     s.endsAt = s.mode === 'normal' ? this.now + DAY_MS : null
     s.ready = []
@@ -493,9 +503,17 @@ export class Casino {
       .slice(0, CHALLENGES_PER_DAY)
       .map(q => ({id: q.id, have: 0, need: q.need, done: false}))
     this.openTables()
+    // 中途加入的隊友帶一份籌碼；只看人數新高，離開再加入不會重複領
+    if (s.crew > this.peak) {
+      const more = Math.round((s.crew - this.peak) * START.each * (goalOf(s.day) / goalOf(1)))
+      this.peak = s.crew
+      s.wallet = Math.min(WALLET_MAX, s.wallet + more)
+      this.log({slot: -1, text: `新隊友帶來 ${fmt(more)} 籌碼`})
+      this.unlock()
+    }
     this.log({slot: -1, text: `第 ${s.day} 天開始，今天要還 ${fmt(s.goal)}`})
     if (this.spend('deposit')) {
-      const back = Math.floor(goalOf(s.day) * FX.deposit)
+      const back = Math.floor(goalOf(s.day, s.crew) * FX.deposit)
       s.wallet = Math.min(WALLET_MAX, s.wallet + back)
       this.log({slot: -1, text: `定存到期，入帳 ${fmt(back)}`})
       this.unlock()

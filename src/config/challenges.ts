@@ -11,7 +11,7 @@ export interface ChallengeInfo {
 export const CHALLENGES: ChallengeInfo[] = [
   {id: 'wins', need: 8, tickets: 1, text: '全隊合計贏 8 次'},
   {id: 'games', need: 4, tickets: 1, text: '全隊玩過 4 款不同的遊戲'},
-  {id: 'bigwin', need: 1, tickets: 1, text: '一次淨賺最低下注的 20 倍以上'},
+  {id: 'bigwin', need: 1, tickets: 1, text: '一次淨賺最低下注的 10 倍以上'},
   {id: 'streak', need: 3, tickets: 1, text: '有人連贏 3 次'},
   {id: 'volume', need: 60, tickets: 1, text: '全隊下注總額達到最低下注的 60 倍'},
   {id: 'underdog', need: 1, tickets: 1, text: '贏一次賠率 5 倍以上的注'},
@@ -19,5 +19,5 @@ export const CHALLENGES: ChallengeInfo[] = [
   {id: 'together', need: 5, tickets: 1, text: '和隊友同桌時贏 5 次', players: 2}
 ]
 export const CHALLENGES_PER_DAY = 3
-export const BIG_WIN = 20
+export const BIG_WIN = 10
 export const UNDERDOG = 5
