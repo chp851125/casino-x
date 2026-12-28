@@ -1,51 +1,187 @@
 import './ui/style.css'
-import {spawnPoint} from './core/map'
 import {gameInfo} from './config/games'
+import {floorTop, spawnPoint} from './core/map'
+import {signed} from './core/money'
+import {Client} from './game/client'
+import {CLOSE_TEXT} from './net/session'
+import {connectTrystero} from './net/trysteroTransport'
 import {WorldScene} from './render/worldScene'
-import {PLAYER_NAMES} from './render/theme'
+import {G, PLAYER_NAMES} from './render/theme'
+import {sound} from './audio/sound'
 import {h} from './ui/dom'
+import {UIS} from './ui/games'
+import {Hud} from './ui/hud'
+import {Menu} from './ui/menu'
 import {Panel} from './ui/panel'
 
 const app = document.querySelector<HTMLElement>('#app')!
 const canvas = h('canvas', {id: 'world'})
 const prompt = h('div', {id: 'prompt', class: 'card', hidden: true})
 const toasts = h('div', {id: 'toasts', role: 'status'})
-app.append(canvas, prompt, toasts)
-
-function toast(text: string) {
-  const el = h('div', {class: 'card'}, text)
-  toasts.append(el)
-  setTimeout(() => el.remove(), 2600)
-}
-
 const world = new WorldScene(canvas)
 const panel = new Panel()
-app.append(panel.root)
-const start = spawnPoint(0)
-world.put(0, PLAYER_NAMES[0], start.x, start.y)
-world.onOpen = id => panel.open(id)
+let client: Client | null = null
+let hud: Hud | null = null
+/** 看過的最後一筆輸贏，用來決定哪些要冒浮字 */
+let seenLog = -1
+let sentAt = 0
+let sent = {x: 0, y: 0}
+
+function toast(text: string) {
+  while (toasts.children.length > 2) toasts.firstChild!.remove()
+  const el = h('div', {class: 'card'}, text)
+  toasts.append(el)
+  setTimeout(() => el.remove(), 2800)
+}
+
+/** 每個分頁是一位玩家；重新整理後靠它坐回原位。 */
+function clientId() {
+  try {
+    const id = sessionStorage.getItem('cx-client') ?? crypto.randomUUID()
+    sessionStorage.setItem('cx-client', id)
+    return id
+  } catch {
+    return crypto.randomUUID()
+  }
+}
+
+const nameOf = (slot: number) => client?.shared?.players.find(p => p.slot === slot)?.name || `玩家${PLAYER_NAMES[slot]}`
+
+const menu = new Menu({
+  onCancel: () => client?.leave(),
+  onStart(isHost, config, name) {
+    menu.setBusy(true, isHost ? '開房中…' : '尋找房間中，最多等 30 秒…')
+    let entered = false
+    const enter = () => {
+      if (entered) return
+      entered = true
+      menu.hide()
+      hud = new Hud(config.roomId, {onLeave: () => confirmLeave(isHost)})
+      hud.root.hidden = false
+      app.append(hud.root)
+      world.reset()
+      world.me = c.slot
+      const at = spawnPoint(c.slot)
+      world.put(c.slot, nameOf(c.slot), at.x, at.y)
+      c.move(at.x, at.y)
+    }
+    const c = new Client(isHost, config, name, clientId(), connectTrystero, {
+      onState(state, reason) {
+        if (state === 'playing') enter()
+        if (state === 'reconnecting') toast('和房主斷線了，正在重新連線…')
+        if (state === 'closed') close(reason ? CLOSE_TEXT[reason] : '')
+      },
+      onRoster() {
+        // 有新人時報上自己的位置，他才看得到不動的人
+        const me = world.mine
+        if (me) c.move(me.x, me.y)
+      },
+      onShared(s) {
+        if (!entered) return
+        for (const p of s.players) {
+          const at = spawnPoint(p.slot)
+          if (p.on) world.put(p.slot, nameOf(p.slot), at.x, at.y)
+          else if (p.slot !== world.me) world.walkers.delete(p.slot)
+        }
+        world.seats = s.seats
+        hud?.update(s, nameOf)
+        const news = s.log.filter(e => e.net !== undefined)
+        const top = news.at(-1)?.id ?? 0
+        if (seenLog < 0) seenLog = top
+        for (const e of news)
+          if (e.id > seenLog) {
+            if (e.net) world.float(e.slot, signed(e.net), e.net > 0 ? G.win : G.lose)
+            if (e.slot === c.slot) sound.play(e.net! > e.stake! * 5 ? 'bigwin' : e.net! > 0 ? 'win' : e.net! < 0 ? 'lose' : 'click')
+          }
+        seenLog = Math.max(seenLog, top)
+      },
+      onError: toast,
+      onMove(slot, x, y) {
+        const w = world.walkers.get(slot)
+        if (w && slot !== world.me) [w.tx, w.ty] = [x, y]
+      },
+      onEmote: () => {},
+      onStranger: () => toast('有人用錯的密碼想加入，請他確認密碼')
+    })
+    client = c
+    if (isHost) enter()
+    if (isHost && c.shared === null) queueMicrotask(() => c.sit(null))
+  }
+})
+
+function confirmLeave(isHost: boolean) {
+  if (window.confirm(isHost ? '你是房主，離開後房間會關閉，這局也會結束。確定離開嗎？' : '確定要離開房間嗎？')) client?.leave()
+}
+
+function close(message: string) {
+  panel.close()
+  client = null
+  hud?.root.remove()
+  hud = null
+  seenLog = -1
+  lobbyView()
+  menu.show(message)
+}
+
+/** 首頁背景：停在一樓大廳的畫面。 */
+function lobbyView() {
+  world.reset()
+  world.me = 0
+  world.put(0, '', 1280, floorTop(1) + 600)
+  ;[[850, 660], [420, 650], [1710, 660], [1560, 400], [1010, 420]].forEach(([x, y], i) => world.put(i + 1, '', x, floorTop(1) + y))
+}
+
+app.append(canvas, prompt, panel.root, menu.root, toasts)
+world.built = id => !!UIS[id]
+world.onOpen = id => {
+  if (!panel.open(id)) toast(`${gameInfo(id).name}還在施工，先去別桌看看吧`)
+}
 world.onFar = () => toast('走近一點才能玩')
+panel.onOpen = id => client?.sit(id)
+panel.onClose = () => client?.sit(null)
+panel.onAct = (g, a) => client?.act(g, a)
+lobbyView()
 
 window.addEventListener('keydown', e => {
-  if (e.target instanceof HTMLInputElement) return
+  if (e.target instanceof HTMLInputElement || !client || !menu.root.hidden) return
   if (e.code === 'Escape') panel.close()
-  else if ((e.code === 'KeyE' || e.code === 'Enter') && !panel.game && world.near) panel.open(world.near.id)
+  else if ((e.code === 'KeyE' || e.code === 'Enter') && !panel.game && !e.repeat && world.near) {
+    e.preventDefault()
+    world.onOpen(world.near.id)
+  }
 })
+// 不存檔：關掉或重新整理就等於離開，房主要讓其他人立刻知道
+window.addEventListener('pagehide', () => client?.leave())
+window.addEventListener('beforeunload', e => client && !panel.root.hidden && e.preventDefault())
 
 let last = performance.now()
 function frame(now: number) {
+  requestAnimationFrame(frame)
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
-  world.active = !panel.game
+  const playing = !!client && menu.root.hidden
+  world.active = playing && !panel.game
   world.update(dt)
-  if (!panel.game) world.draw(now)
+  const me = world.mine
+  if (playing && me && now - sentAt > 100 && (me.x !== sent.x || me.y !== sent.y)) {
+    sentAt = now
+    sent = {x: me.x, y: me.y}
+    client!.move(me.x, me.y)
+  }
+  const s = client?.shared
+  if (panel.game && s)
+    panel.draw({
+      now: client!.now, me: client!.slot, wallet: s.wallet, minBet: s.minBet, view: client!.tables.get(panel.game), log: s.log, name: nameOf,
+      seated: s.players.filter(p => p.on && s.seats[p.slot] === panel.game).map(p => p.slot),
+      status: `錢包 ${s.wallet.toLocaleString('en-US')}　最低下注 ${s.minBet.toLocaleString('en-US')}`
+    })
+  else world.draw(now)
   const near = world.active ? world.near : null
   prompt.hidden = !near
   if (near && prompt.dataset.id !== near.id) {
     prompt.dataset.id = near.id
     prompt.replaceChildren(h('kbd', {}, 'E'), `玩${gameInfo(near.id).name}`)
   }
-  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
-Object.assign(window, import.meta.env.DEV ? {world, panel} : {})
+if (import.meta.env.DEV) Object.assign(window, {world, panel, client: () => client})
