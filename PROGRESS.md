@@ -15,7 +15,7 @@
   - [x] dragon-tiger 龍虎
   - [x] fish-prawn-crab 魚蝦蟹
   - [x] scratch 刮刮樂
-  - [ ] race 動物賽跑
+  - [x] race 動物賽跑
 - [ ] 8. 2F
   - [ ] blackjack 21 點
   - [ ] ten-half 十點半
