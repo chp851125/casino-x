@@ -275,7 +275,7 @@ function frame(now: number) {
     panel.draw({
       now: client!.now, me: client!.slot, wallet: s.wallet, minBet: s.minBet, shared: s, view: client!.tables.get(panel.game), log: s.log, name: nameOf,
       seated: s.players.filter(p => p.on && s.seats[p.slot] === panel.game).map(p => p.slot),
-      status: `錢包 ${fmt(s.wallet)}　今天要還 ${fmt(s.goal)}　最低下注 ${fmt(s.minBet)}　${clockText(s, client!.now)}`
+      status: `錢包 ${fmt(s.wallet)}　今天目標 ${fmt(s.goal)}　最低下注 ${fmt(s.minBet)}　${clockText(s, client!.now)}`
     })
   else world.draw(now)
   const near = world.active ? world.near : null

@@ -20,7 +20,7 @@ export interface PlayerInfo {
   total: Tally
 }
 export type Mode = 'normal' | 'endless'
-/** lobby 選模式、day 營業中、night 結算與商店、over 還不出錢、won 過關 */
+/** lobby 選模式、day 營業中、night 結算與商店、over 沒達標、won 過關 */
 export type Phase = 'lobby' | 'day' | 'night' | 'over' | 'won'
 
 /** 一天結束時的結算單。 */
@@ -28,14 +28,11 @@ export interface Report {
   day: number
   rows: {slot: number; name: string; won: number; lost: number}[]
   net: number
-  /** 扣掉目標金額之前的錢包 */
+  /** 收工時的錢包 */
   before: number
   goal: number
   met: boolean
   tickets: number
-  /** 扣款後不足起始籌碼時補上的金額 */
-  aid: number
-  left: number
   /** 今天營業多久（毫秒） */
   span: number
   /** 所有下過注的人，包含已離開的 */
@@ -535,7 +532,7 @@ export class Casino {
       .slice(0, CHALLENGES_PER_DAY)
       .map(q => ({id: q.id, have: 0, need: q.need, done: false}))
     this.openTables()
-    this.log({slot: -1, text: `第 ${s.day} 天開始，今天要還 ${fmt(s.goal)}`})
+    this.log({slot: -1, text: `第 ${s.day} 天開始，今天目標 ${fmt(s.goal)}`})
     if (this.spend('deposit')) {
       const back = Math.floor(goalOf(s.day) * FX.deposit)
       s.wallet = Math.min(WALLET_MAX, s.wallet + back)
@@ -580,7 +577,7 @@ export class Casino {
     else if (s.phase === 'night') this.nextDay()
   }
 
-  /** 收工：先處理完未結算的注，再扣目標金額。 */
+  /** 收工：先處理完未結算的注，再看錢包有沒有達標；達標不扣錢。 */
   private endDay() {
     const {s} = this
     this.settleAll()
@@ -597,13 +594,9 @@ export class Casino {
       m.endDay(s.day)
       return [{slot: p.slot, name: p.name, on: p.on, today: m.today, total: m.total, trail: m.trail, days: m.days}]
     })
-    if (met) s.wallet -= s.goal
     s.phase = !met ? 'over' : s.mode === 'normal' && s.day >= NORMAL_DAYS ? 'won' : 'night'
-    // 剛好達標時錢包會被扣光，補到起始籌碼，隔天才玩得下去
-    const aid = s.phase === 'night' ? Math.max(0, START_CHIPS - s.wallet) : 0
-    s.wallet += aid
     s.tickets += tickets
-    s.report = {day: s.day, rows, net: rows.reduce((a, r) => a + r.won - r.lost, 0), before, goal: s.goal, met, tickets, aid, left: s.wallet, span: this.time - this.openedAt, stats}
+    s.report = {day: s.day, rows, net: rows.reduce((a, r) => a + r.won - r.lost, 0), before, goal: s.goal, met, tickets, span: this.time - this.openedAt, stats}
     s.endsAt = null
     s.ready = []
     s.seats.fill(null)

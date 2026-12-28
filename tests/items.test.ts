@@ -169,7 +169,7 @@ describe('商店與使用道具', () => {
     t.s.bag = {amulet: 1}
     t.c.act(0, 'roulette', {a: 'bet', k: 'x0', n: 1000})
     t.ready()
-    expect([t.s.phase, t.s.wallet]).toEqual(['night', 100 * FX.amulet - 100])
+    expect([t.s.phase, t.s.wallet]).toEqual(['night', 100 * FX.amulet])
   })
   it('用籌碼買道具時，錢包至少留一次最低下注', () => {
     const t = open()

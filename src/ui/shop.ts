@@ -19,7 +19,7 @@ export function shopView(s: Shared, buy: (id: ItemId, pay: 'tickets' | 'chips') 
       h('h2', {}, '道具商店'),
       h('span', {}, '票券 ', h('strong', {}, `${s.tickets} 張`)),
       h('span', {}, '共用籌碼 ', h('strong', {}, fmt(s.wallet))),
-      h('span', {}, `明天要還 `, h('strong', {}, fmt(next)))
+      h('span', {}, '明天目標 ', h('strong', {}, fmt(next)))
     ),
     h('div', {class: 'items'},
       ...ITEMS.filter(i => !i.timed || s.mode === 'normal').map(i => {

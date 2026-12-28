@@ -48,8 +48,8 @@ describe('一天的流程', () => {
     t.wait(10)
     expect(t.s.phase).toBe('night')
     expect(t.c.atStake).toBe(0)
-    expect(t.s.report).toMatchObject({day: 1, net: 100, before: 1100, goal: 500, met: true, aid: 400, left: 1000})
-    expect(t.s.wallet).toBe(1000)
+    expect(t.s.report).toMatchObject({day: 1, net: 100, before: 1100, goal: 500, met: true})
+    expect(t.s.wallet).toBe(1100)
   })
 
   it('開獎動畫播到一半收工，注還是會結算', () => {
@@ -81,7 +81,7 @@ describe('一天的流程', () => {
     expect(t.s.phase).toBe('night')
   })
 
-  it('不夠還就遊戲結束，不會扣成負數', () => {
+  it('沒達標就遊戲結束，錢包不變', () => {
     const t = open()
     t.bet(0, 600)
     t.ready()
@@ -91,11 +91,11 @@ describe('一天的流程', () => {
     expect(t.c.toggleReady(0)).toBeTruthy()
   })
 
-  it('剛好等於目標也算達標，餘額補到起始籌碼', () => {
+  it('剛好等於目標也算達標，而且不扣錢', () => {
     const t = open()
     t.bet(0, 500)
     t.ready()
-    expect([t.s.phase, t.s.wallet]).toEqual(['night', START_CHIPS])
+    expect([t.s.phase, t.s.wallet]).toEqual(['night', 500])
   })
 
   it('籌碼輸光且桌上沒有注，自動收工', () => {
