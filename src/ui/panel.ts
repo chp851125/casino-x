@@ -2,12 +2,14 @@ import {CHIP_STEPS} from '../config/balance'
 import {gameInfo, type GameId} from '../config/games'
 import {sound} from '../audio/sound'
 import {fmt, short, signed} from '../core/money'
-import type {LogEntry} from '../core/casino'
+import type {ItemId} from '../config/items'
+import type {LogEntry, Shared} from '../core/casino'
 import {RULES} from '../games/registry'
 import {Pen, type Ctx2D} from '../render/pen'
 import {G, PLAYER_COLORS} from '../render/theme'
 import {h} from './dom'
 import {UIS} from './games'
+import {bagView} from './shop'
 import {H, W, inside, type Stage} from './stage'
 
 const COIN_COLORS = ['#7d7d8c', '#d8465a', '#3a78d4', '#3aa86a', '#9a5ad0']
@@ -24,6 +26,7 @@ export interface PanelData {
   log: LogEntry[]
   name(slot: number): string
   status: string
+  shared: Shared
 }
 
 /** 遊戲畫面的外框：左邊桌面、右邊規則與同桌紀錄、下面選金額。 */
@@ -40,6 +43,8 @@ export class Panel {
   private side = h('aside')
   private people = h('div', {class: 'people'})
   private feed = h('ol', {class: 'feed'})
+  private tools = h('div', {class: 'tools'})
+  onUse: (id: ItemId) => void = () => {}
   private coins = h('div', {class: 'coins'})
   private input = h('input', {type: 'text', inputmode: 'numeric', 'aria-label': '下注金額', maxlength: 20})
   private amount = 10
@@ -64,7 +69,7 @@ export class Panel {
         {class: 'card'},
         h('header', {}, this.title, this.status, h('button', {type: 'button', onClick: () => this.close()}, '回大廳 Esc')),
         h('div', {class: 'row'}, this.canvas, this.side),
-        h('div', {class: 'betbar'}, h('span', {}, '每注金額'), this.coins, this.input, half, twice, all)
+        h('div', {class: 'betbar'}, h('span', {}, '每注金額'), this.coins, this.input, half, twice, all, this.tools)
       )
     )
     const move = (e: PointerEvent) => {
@@ -178,6 +183,7 @@ export class Panel {
     this.status.textContent = d.status
     if (this.changed('people', d.seated.map(s => s + d.name(s)).join()))
       this.people.replaceChildren(...d.seated.map(s => h('b', {style: `color:${PLAYER_COLORS[s]}`}, d.name(s))))
+    if (this.changed('tools', JSON.stringify(d.shared.bag))) this.tools.replaceChildren(...bagView(d.shared, this.onUse, true))
     this.feedLog(d)
 
     u.now = d.now
