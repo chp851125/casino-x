@@ -102,7 +102,7 @@ small { font-size: 12px; color: #cdb48a; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 .report h2 { font-size: 30px; text-align: center; }
 .report .line { display: flex; gap: 16px; align-items: baseline; border-bottom: 1px solid #3d211b; padding: 3px 8px; font-size: 16px; }
-.report .line b { flex: 1; } .report .line span { min-width: 110px; text-align: right; } .report .line strong { min-width: 120px; text-align: right; font: bold 19px var(--num); }
+.report .line b { flex: 1; min-width: 4.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .report .line span { min-width: 80px; text-align: right; } .report .line strong { min-width: 84px; text-align: right; font: bold 19px var(--num); }
 .report .total { border-bottom-color: var(--gold); } .report .line .big { font-size: 27px; color: #f2c76a; }
 .verdict { font: bold 30px var(--serif); text-align: center; padding: 6px; }
 .foot { text-align: center; margin-top: 10px; } .foot .big { font-size: 19px; padding: 11px 32px; }
@@ -117,6 +117,10 @@ small { font-size: 12px; color: #cdb48a; }
 .bag > *, .tools button { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: bold; padding: 4px 10px 4px 5px !important; border-width: 1.5px; pointer-events: auto; }
 .tools { display: flex; gap: 6px; margin-left: auto; }
 .item-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font: bold 14px var(--serif); font-style: normal; color: #fff6d8; background: var(--c); border: 2px solid var(--gold); flex: none; }
+.crew { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-bottom: 10px; font-size: 13px; }
+.crew span { display: inline-flex; gap: 7px; padding: 3px 11px; border: 1.5px solid #6d4a28; border-radius: 8px; background: var(--ui); color: #cdb48a; }
+.crew .ok { border-color: var(--gold2); color: var(--gold2); } .crew .off { opacity: .5; }
+.foot.stick { position: sticky; bottom: -20px; padding: 10px 0 14px; background: #060203; border-top: 1px solid #3d211b; }
 #overlay .night { width: min(1180px, 100%); }
 .shop header { display: flex; align-items: baseline; gap: 26px; margin-bottom: 10px; } .shop header h2 { font-size: 28px; margin-right: auto; } .shop strong { font: bold 20px var(--num); color: #f2c76a; }
 .shop .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 8px; }

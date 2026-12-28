@@ -109,7 +109,7 @@ export class Hud {
     this.end.textContent = `${s.ready.includes(me) ? '取消' : '結束今天'}${online > 1 ? ` ${s.ready.length}/${online}` : ''}`
     this.players.replaceChildren(
       ...s.players.map(p =>
-        h('div', {class: `card${p.on ? '' : ' off'}`}, h('b', {style: `color:${PLAYER_COLORS[p.slot]}`}, name(p.slot)), h('small', {}, !p.on ? '斷線' : s.seats[p.slot] ? `在玩${gameInfo(s.seats[p.slot]!).name}` : '在大廳'))
+        h('div', {class: `card${p.on ? '' : ' off'}`}, h('b', {style: `color:${PLAYER_COLORS[p.slot]}`}, name(p.slot)), h('small', {}, !p.on ? '斷線' : open && s.ready.includes(p.slot) ? '想結束今天' : s.seats[p.slot] ? `在玩${gameInfo(s.seats[p.slot]!).name}` : '在大廳'))
       )
     )
     this.quests.hidden = !open
