@@ -20,7 +20,7 @@
   - [x] blackjack 21 點
   - [x] ten-half 十點半
   - [x] sangong 三公
-  - [ ] dragon-gate 射龍門
+  - [x] dragon-gate 射龍門
   - [ ] plinko 彈珠落球
   - [ ] keno 基諾
   - [ ] bingo 賓果
