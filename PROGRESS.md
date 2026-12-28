@@ -32,7 +32,7 @@
   - [x] niuniu 妞妞
   - [x] crash 爆點
   - [x] mines 踩地雷
-  - [ ] tower 爬塔
+  - [x] tower 爬塔
   - [ ] crossing 動物過馬路
 - [ ] 10. polish：美化、音效、表情、README
 - [ ] 11. check：逐條對照規格
