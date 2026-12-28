@@ -1,8 +1,11 @@
 import {DAY_MS, FLOORS, goalOf, NORMAL_DAYS, START_CHIPS, TICKETS, TIMING, WALLET_MAX} from '../config/balance'
-import type {GameId} from '../config/games'
+import {BIG_WIN, CHALLENGES, CHALLENGES_PER_DAY, UNDERDOG, type ChallengeId} from '../config/challenges'
+import {gameInfo, type GameId} from '../config/games'
+import {chipPrice, FX, itemInfo, ITEMS, type ItemId} from '../config/items'
 import type {Ctx, GameRules} from '../games/types'
+import {applyItems, type Bag} from './items'
 import {fmt} from './money'
-import {cryptoRng, type Rng} from './rng'
+import {cryptoRng, shuffle, type Rng} from './rng'
 
 export interface Tally {
   won: number
@@ -31,6 +34,12 @@ export interface Report {
   tickets: number
   left: number
 }
+export interface Challenge {
+  id: ChallengeId
+  have: number
+  need: number
+  done: boolean
+}
 export interface LogEntry {
   id: number
   /** -1 是系統訊息 */
@@ -39,6 +48,8 @@ export interface LogEntry {
   stake?: number
   /** 淨輸贏；還沒開獎時沒有這一欄 */
   net?: number
+  /** 道具加減的部分，已經算在 net 裡 */
+  bonus?: string
   text?: string
 }
 /** 同步給所有人的共用狀態。 */
@@ -54,6 +65,10 @@ export interface Shared {
   /** 按了「結束今天」或「準備好了」的人 */
   ready: number[]
   tickets: number
+  bag: Bag
+  challenges: Challenge[]
+  /** 分期付款延到明天的金額 */
+  owed: number
   report: Report | null
   wallet: number
   minBet: number
@@ -76,7 +91,7 @@ interface Table {
   ctx: Ctx
   timers: Timer[]
   /** 各玩家已扣款、還沒結算的金額 */
-  open: Map<number, {stake: number; entry: LogEntry}>
+  open: Map<number, {stake: number; entry: LogEntry; allIn: boolean}>
 }
 
 export interface CasinoOptions {
@@ -86,6 +101,16 @@ export interface CasinoOptions {
 }
 
 const LOG_MAX = 40
+/** 每人今天的手氣，只有房主端需要 */
+interface Luck {
+  wins: number
+  losses: number
+  won: boolean
+  games: Set<GameId>
+  /** 今天最後一次輸掉的淨額，後悔藥用過就清掉 */
+  regret: number
+}
+const newLuck = (): Luck => ({wins: 0, losses: 0, won: false, games: new Set(), regret: 0})
 const newTally = (): Tally => ({won: 0, lost: 0})
 
 /** 房主端的莊家兼帳房：唯一能改動共用錢包的地方。 */
@@ -99,6 +124,9 @@ export class Casino {
     floor: 1,
     ready: [],
     tickets: 0,
+    bag: {},
+    challenges: [],
+    owed: 0,
     report: null,
     wallet: START_CHIPS,
     minBet: FLOORS[0].min,
@@ -116,6 +144,8 @@ export class Casino {
   private virtual: number | null = null
   private cids = new Map<number, string>()
   private brokeAt: number | null = null
+  private luck = new Map<number, Luck>()
+  private played = new Set<GameId>()
 
   constructor(private opt: CasinoOptions) {
     this.rng = opt.rng ?? cryptoRng
@@ -176,10 +206,14 @@ export class Casino {
     if (open) {
       open.stake += amount
       open.entry.stake = open.stake
+      open.allIn ||= s.wallet === 0
     } else {
       const entry = this.log({slot, game: id, stake: amount})
-      t.open.set(slot, {stake: amount, entry})
+      t.open.set(slot, {stake: amount, entry, allIn: s.wallet === 0})
     }
+    this.progress('volume', amount / s.minBet)
+    this.played.add(id)
+    this.progress('games', this.played.size, true)
     this.dirty.add('shared')
     return null
   }
@@ -206,14 +240,39 @@ export class Casino {
   private settle(id: GameId, t: Table, slot: number, stake: number, back: number) {
     const {s} = this
     const open = t.open.get(slot)
+    const allIn = !!open?.allIn
     // 沒有扣過款的注不能結算，避免規則寫錯時憑空生錢
     if (!open || stake > open.stake) throw new Error(`${id} 結算金額超過下注：${stake}`)
     this.reduce(t, slot, stake)
     const total = Math.max(0, Math.floor(back + 1e-6))
     s.wallet = Math.min(WALLET_MAX, s.wallet + total)
-    const net = total - stake
+    const base = total - stake
+    const luck = this.luckOf(slot)
+    const mates = s.seats.filter((g, i) => g === id && i !== slot).length > 0
+    const effects = applyItems(s.bag, {
+      stake, net: base, kind: gameInfo(id).kind, allIn, wins: luck.wins, losses: luck.losses, minBet: s.minBet, mates, first: !luck.games.has(id), goal: s.goal
+    })
+    const extra = effects.reduce((a, e) => a + e.amount, 0)
+    s.wallet = Math.min(WALLET_MAX, s.wallet + extra)
+    const net = base + extra
+    luck.games.add(id)
+    if (base > 0) {
+      luck.wins++
+      luck.losses = 0
+      luck.won = true
+      this.progress('wins', 1)
+      this.progress('streak', luck.wins, true)
+      if (mates) this.progress('together', 1)
+      if (base >= s.minBet * BIG_WIN) this.progress('bigwin', 1)
+      if (base >= stake * UNDERDOG) this.progress('underdog', 1)
+      if (s.players.every(p => !p.on || this.luckOf(p.slot).won)) this.progress('everyone', 1)
+    } else if (base < 0) {
+      luck.losses++
+      luck.wins = 0
+      luck.regret = -net
+    }
     this.count(slot, net)
-    this.log({slot, game: id, stake, net})
+    this.log({slot, game: id, stake, net, ...(extra ? {bonus: effects.map(e => `${itemInfo(e.id).name} +${fmt(e.amount)}`).join('、')} : {})})
     this.unlock()
     this.dirty.add('shared')
   }
@@ -224,6 +283,92 @@ export class Casino {
     for (const t of [p.today, p.total])
       if (net > 0) t.won += net
       else t.lost -= net
+  }
+
+  private luckOf(slot: number): Luck {
+    let l = this.luck.get(slot)
+    if (!l) this.luck.set(slot, (l = newLuck()))
+    return l
+  }
+
+  // ── 挑戰與道具 ──────────────────────────────────
+
+  /** 推進挑戰；absolute 代表 n 是目前累計值，而不是增加量。 */
+  private progress(id: ChallengeId, n: number, absolute = false) {
+    const q = this.s.challenges.find(x => x.id === id && !x.done)
+    if (!q) return
+    q.have = Math.min(q.need, absolute ? Math.max(q.have, n) : q.have + n)
+    if (q.have < q.need) return
+    q.done = true
+    const info = CHALLENGES.find(x => x.id === id)!
+    const twice = this.spend('double')
+    const got = info.tickets * (twice ? 2 : 1)
+    this.s.tickets += got
+    this.log({slot: -1, text: `挑戰完成：${info.text}，票券 +${got}`})
+  }
+
+  /** 用掉一次道具；沒有就回傳 false。 */
+  private spend(id: ItemId): boolean {
+    const {bag} = this.s
+    if (!bag[id]) return false
+    if (!--bag[id]!) delete bag[id]
+    return true
+  }
+
+  /** 商店：任何人都能買，用共用票券或共用籌碼。 */
+  buy(slot: number, id: unknown, pay: unknown): string | null {
+    const {s} = this
+    if (s.phase !== 'night') return '商店在每天結算後才開'
+    const item = ITEMS.find(i => i.id === id)
+    if (!item || (item.timed && s.mode !== 'normal')) return '沒有這個道具'
+    if ((s.bag[item.id] ?? 0) + item.uses > item.max) return `最多只能帶 ${item.max} 次`
+    if (pay === 'tickets') {
+      if (s.tickets < item.tickets) return '票券不夠'
+      s.tickets -= item.tickets
+    } else {
+      const price = chipPrice(item, goalOf(s.day + 1))
+      if (s.wallet < price) return '籌碼不夠'
+      s.wallet -= price
+    }
+    s.bag[item.id] = (s.bag[item.id] ?? 0) + item.uses
+    this.log({slot: -1, text: `${this.nameOf(slot)} 買了${item.name}`})
+    return null
+  }
+
+  /** 使用要自己按的道具。 */
+  use(slot: number, id: unknown): string | null {
+    const {s} = this
+    if (s.phase !== 'day') return '營業時間才能使用'
+    const item = ITEMS.find(i => i.id === id)
+    if (!item || item.kind !== 'use' || !s.bag[item.id]) return '沒有這個道具'
+    let text = ''
+    if (item.id === 'regret') {
+      const luck = this.luckOf(slot)
+      if (!luck.regret) return '你今天還沒有輸掉的注可以退'
+      const back = Math.min(luck.regret, Math.floor(s.goal * FX.cap))
+      luck.regret = 0
+      s.wallet = Math.min(WALLET_MAX, s.wallet + back)
+      this.count(slot, back)
+      this.unlock()
+      text = `退回 ${fmt(back)}`
+    } else if (item.id === 'hourglass') {
+      if (s.endsAt === null) return '無限模式不需要延長'
+      s.endsAt += FX.hourglassMs
+      text = `今天延長 ${FX.hourglassMs / 1000} 秒`
+    } else {
+      const cut = Math.floor(goalOf(s.day) * (item.id === 'coupon' ? FX.coupon : FX.installment))
+      if (s.goal <= cut) return '今天的目標已經不能再少了'
+      s.goal -= cut
+      if (item.id === 'installment') s.owed += cut
+      text = `今天的目標少 ${fmt(cut)}`
+    }
+    this.spend(item.id)
+    this.log({slot: -1, text: `${this.nameOf(slot)} 使用${item.name}，${text}`})
+    return null
+  }
+
+  private nameOf(slot: number) {
+    return this.s.players.find(p => p.slot === slot)?.name || `${slot + 1} 號玩家`
   }
 
   /** 錢包一達門檻就解鎖樓層；只升不降，最低下注跟著提高。 */
@@ -254,6 +399,7 @@ export class Casino {
       old.name = name
     } else {
       // 座位換了人：前一位的輸贏不能算到新玩家頭上
+      this.luck.delete(slot)
       if (old && (old.total.won || old.total.lost)) this.s.past.push(old)
       this.s.players = this.s.players.filter(p => p !== old)
       this.s.players.push({slot, name, on: true, today: newTally(), total: newTally()})
@@ -300,7 +446,7 @@ export class Casino {
   start(mode: unknown): string | null {
     const {s} = this
     if (s.phase === 'day' || s.phase === 'night') return '這一局還沒結束'
-    Object.assign(s, {mode: mode === 'endless' ? 'endless' : 'normal', day: 0, wallet: START_CHIPS, floor: 1, minBet: FLOORS[0].min, tickets: 0, log: [], past: [], report: null})
+    Object.assign(s, {mode: mode === 'endless' ? 'endless' : 'normal', day: 0, wallet: START_CHIPS, floor: 1, minBet: FLOORS[0].min, tickets: 0, bag: {}, owed: 0, log: [], past: [], report: null})
     s.players = s.players.filter(p => p.on).map(p => ({...p, total: newTally()}))
     this.nextDay()
     return null
@@ -310,14 +456,27 @@ export class Casino {
     const {s} = this
     s.day++
     s.phase = 'day'
-    s.goal = goalOf(s.day)
+    s.goal = goalOf(s.day) + s.owed
+    s.owed = 0
     s.endsAt = s.mode === 'normal' ? this.now + DAY_MS : null
     s.ready = []
     s.seats.fill(null)
     for (const p of s.players) p.today = newTally()
     this.brokeAt = null
+    this.luck.clear()
+    this.played.clear()
+    const online = s.players.filter(p => p.on).length
+    s.challenges = shuffle(this.rng, CHALLENGES.filter(q => online >= (q.players ?? 1)))
+      .slice(0, CHALLENGES_PER_DAY)
+      .map(q => ({id: q.id, have: 0, need: q.need, done: false}))
     this.openTables()
     this.log({slot: -1, text: `第 ${s.day} 天開始，今天要還 ${fmt(s.goal)}`})
+    if (this.spend('deposit')) {
+      const back = Math.floor(goalOf(s.day) * FX.deposit)
+      s.wallet = Math.min(WALLET_MAX, s.wallet + back)
+      this.log({slot: -1, text: `定存到期，入帳 ${fmt(back)}`})
+      this.unlock()
+    }
   }
 
   /** 白天代表想提早收工，結算後代表準備好進下一天；再按一次取消。 */
@@ -343,7 +502,7 @@ export class Casino {
     const {s} = this
     this.settleAll()
     const met = s.wallet >= s.goal
-    const tickets = met ? TICKETS.base + (s.wallet >= s.goal * TICKETS.rich ? 1 : 0) : 0
+    const tickets = met ? TICKETS.base + (s.wallet >= s.goal * TICKETS.rich ? 1 : 0) + (this.spend('clip') ? 1 : 0) : 0
     const rows = [...s.past.filter(p => p.today.won || p.today.lost), ...s.players]
       .filter(p => p.on || p.today.won || p.today.lost)
       .map(p => ({slot: p.slot, name: p.name, ...p.today}))
@@ -375,7 +534,10 @@ export class Casino {
         this.dirty.add(id)
       }
     if (s.wallet > 0 || this.atStake > 0) this.brokeAt = null
-    else if (this.brokeAt === null) {
+    else if (this.spend('amulet')) {
+      s.wallet = s.minBet * FX.amulet
+      this.log({slot: -1, text: `保底護符生效，補回 ${fmt(s.wallet)}`})
+    } else if (this.brokeAt === null) {
       this.brokeAt = now + TIMING.brokeMs
       this.log({slot: -1, text: '籌碼全部輸光了，準備收工…'})
     }
