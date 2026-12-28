@@ -13,7 +13,7 @@
 - [x] 6. shop：票券、道具、商店
 - [ ] 7. 1F 其餘
   - [x] dragon-tiger 龍虎
-  - [ ] fish-prawn-crab 魚蝦蟹
+  - [x] fish-prawn-crab 魚蝦蟹
   - [ ] scratch 刮刮樂
   - [ ] race 動物賽跑
 - [ ] 8. 2F
