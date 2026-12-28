@@ -31,7 +31,7 @@
   - [x] video-poker 撲克機
   - [x] niuniu 妞妞
   - [x] crash 爆點
-  - [ ] mines 踩地雷
+  - [x] mines 踩地雷
   - [ ] tower 爬塔
   - [ ] crossing 動物過馬路
 - [ ] 10. polish：美化、音效、表情、README
