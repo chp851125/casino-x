@@ -101,7 +101,7 @@ export class Hud {
     const online = s.players.filter(p => p.on).length
     this.info.replaceChildren(
       h('span', {}, s.day ? `第 ${s.day} 天${s.mode === 'normal' ? `／${NORMAL_DAYS}` : '・無限'}` : '尚未開始'),
-      h('span', {class: s.wallet >= s.goal ? 'win' : ''}, `今天要還 ${fmt(s.goal)}`),
+      h('span', {class: s.wallet >= s.goal ? 'win' : ''}, `今天目標 ${fmt(s.goal)}`),
       h('span', {}, `最低下注 ${fmt(s.minBet)}`)
     )
     this.end.hidden = !open

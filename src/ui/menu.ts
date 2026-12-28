@@ -57,7 +57,7 @@ export class Menu {
         'main',
         {class: 'card'},
         h('h1', {}, APP_TITLE),
-        h('p', {class: 'lead'}, '一個錢包、25 款遊戲，和朋友一起把今天的債還清'),
+        h('p', {class: 'lead'}, '一個錢包、25 款遊戲，和朋友一起達成每天的目標'),
         this.choice,
         this.form,
         this.status,

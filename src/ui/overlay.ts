@@ -80,7 +80,7 @@ export class Overlay {
       'div',
       {class: 'card lobby'},
       h('h2', {}, isHost ? '選擇模式，開始營業' : '等房主選模式'),
-      h('p', {}, '大家共用一個錢包，一起賭、一起輸。每天結束要還當天的目標金額，還不出來就結束。'),
+      h('p', {}, '大家共用一個錢包，一起賭、一起輸。每天收工時錢包要達到目標金額，沒達到就結束；達標不會扣錢。'),
       h('p', {class: 'here'}, `已到 ${here.length}／${MAX_PLAYERS} 人：`, ...here.map(p => h('b', {style: `color:${PLAYER_COLORS[p.slot]}`}, name(p.slot)))),
       isHost ? this.modeButtons() : h('p', {class: 'hint'}, '房主選好後就會開始第 1 天。'),
       h('p', {class: 'hint'}, isHost ? '請等朋友到齊再開始，開始後就不能再加入了。' : '')
@@ -91,7 +91,7 @@ export class Overlay {
   private report(s: Shared, me: number, name: (slot: number) => string) {
     const r = s.report as Report
     const ended = s.phase !== 'night'
-    const lines = [
+    const lines: Node[] = [
       h('h2', {}, `第 ${r.day} 天結算`),
       ...r.rows.map(q =>
         h('div', {class: 'line'}, h('b', {style: `color:${PLAYER_COLORS[q.slot]}`}, q.name || name(q.slot)), h('span', {class: 'win'}, `贏 ${fmt(q.won)}`), h('span', {class: 'lose'}, `輸 ${fmt(q.lost)}`), money(q.won - q.lost))
@@ -99,9 +99,9 @@ export class Overlay {
       h('div', {class: 'line total'}, h('b', {}, '全隊淨額'), money(r.net)),
       h('div', {class: 'line'}, h('b', {}, '收工時錢包'), h('strong', {}, fmt(r.before))),
       h('div', {class: 'line'}, h('b', {}, '目標金額'), h('strong', {}, fmt(r.goal))),
-      h('div', {class: `verdict ${r.met ? 'win' : 'lose'}`}, r.met ? '達標！債還清了' : `還差 ${fmt(r.goal - r.before)}，還不出來…`),
-      ...(r.met ? [h('div', {class: 'line'}, h('b', {}, '獲得票券'), h('strong', {}, `${r.tickets} 張`)), r.aid ? h('div', {class: 'line'}, h('b', {}, `開工補助（補到 ${fmt(r.left)}）`), h('strong', {}, signed(r.aid))) : null, h('div', {class: 'line'}, h('b', {}, '剩餘籌碼'), h('strong', {class: 'big'}, fmt(r.left)))] : [])
-    ].filter(l => l !== null)
+      h('div', {class: `verdict ${r.met ? 'win' : 'lose'}`}, r.met ? '達標！' : `還差 ${fmt(r.goal - r.before)}，沒有達標…`),
+      ...(r.met ? [h('div', {class: 'line'}, h('b', {}, '獲得票券'), h('strong', {}, `${r.tickets} 張`))] : [])
+    ]
     if (ended) lines.push(this.ending(s, me))
     else
       lines.push(h('div', {class: 'foot'}, h('button', {type: 'button', class: 'primary big', onClick: () => {
