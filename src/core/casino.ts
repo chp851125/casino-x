@@ -211,9 +211,6 @@ export class Casino {
       const entry = this.log({slot, game: id, stake: amount})
       t.open.set(slot, {stake: amount, entry, allIn: s.wallet === 0})
     }
-    this.progress('volume', amount / s.minBet)
-    this.played.add(id)
-    this.progress('games', this.played.size, true)
     this.dirty.add('shared')
     return null
   }
@@ -256,6 +253,10 @@ export class Casino {
     s.wallet = Math.min(WALLET_MAX, s.wallet + extra)
     const net = base + extra
     luck.games.add(id)
+    // 開獎後才算進度，下注再收回不能刷挑戰
+    this.progress('volume', stake / s.minBet)
+    this.played.add(id)
+    this.progress('games', this.played.size, true)
     if (base > 0) {
       luck.wins++
       luck.losses = 0
@@ -328,6 +329,7 @@ export class Casino {
     } else {
       const price = chipPrice(item, goalOf(s.day + 1))
       if (s.wallet < price) return '籌碼不夠'
+      if (s.wallet - price < s.minBet) return `錢包至少要留 ${fmt(s.minBet)}，不然明天沒辦法下注`
       s.wallet -= price
     }
     s.bag[item.id] = (s.bag[item.id] ?? 0) + item.uses
@@ -501,6 +503,7 @@ export class Casino {
   private endDay() {
     const {s} = this
     this.settleAll()
+    if (s.wallet <= 0) this.rescue()
     const met = s.wallet >= s.goal
     const tickets = met ? TICKETS.base + (s.wallet >= s.goal * TICKETS.rich ? 1 : 0) + (this.spend('clip') ? 1 : 0) : 0
     const rows = [...s.past.filter(p => p.today.won || p.today.lost), ...s.players]
@@ -534,14 +537,20 @@ export class Casino {
         this.dirty.add(id)
       }
     if (s.wallet > 0 || this.atStake > 0) this.brokeAt = null
-    else if (this.spend('amulet')) {
-      s.wallet = s.minBet * FX.amulet
-      this.log({slot: -1, text: `保底護符生效，補回 ${fmt(s.wallet)}`})
-    } else if (this.brokeAt === null) {
+    else if (!this.rescue() && this.brokeAt === null) {
       this.brokeAt = now + TIMING.brokeMs
       this.log({slot: -1, text: '籌碼全部輸光了，準備收工…'})
     }
     if ((s.endsAt !== null && now >= s.endsAt) || (this.brokeAt !== null && now >= this.brokeAt)) this.endDay()
+  }
+
+  /** 籌碼輸光時用掉保底護符。 */
+  private rescue(): boolean {
+    const {s} = this
+    if (!this.spend('amulet')) return false
+    s.wallet = s.minBet * FX.amulet
+    this.log({slot: -1, text: `保底護符生效，補回 ${fmt(s.wallet)}`})
+    return true
   }
 
   /** 收工：不等時間，把每一桌未結算的注立刻處理完。 */
