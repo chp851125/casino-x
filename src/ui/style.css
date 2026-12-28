@@ -84,3 +84,24 @@ small { font-size: 12px; color: #cdb48a; }
 .coin { width: 48px; height: 48px; border-radius: 50%; padding: 0; font: bold 12px var(--num); color: #fff; border: 5px dashed #fff; background: var(--c); box-shadow: 0 2px 0 1px rgba(0, 0, 0, .55), inset 0 0 0 2px rgba(255, 255, 255, .3); }
 .coin.on { outline: 3px solid var(--gold2); outline-offset: 2px; }
 .allin { background: linear-gradient(160deg, #e0524a, #a82a32 50%, #741a22); color: #fff; }
+
+.purse .timer { display: grid; justify-items: center; gap: 2px; border-left: 1px solid #8a6232; padding-left: 12px; }
+.clock { font: bold 22px var(--num); color: var(--gold2); } .clock.hurry { color: #ff9a8a; }
+#hud .end { font-size: 12px; padding: 3px 9px; }
+#overlay { position: absolute; inset: 0; z-index: 30; display: grid; justify-items: center; align-items: center; overflow: auto; padding: 20px; }
+#overlay.dark { background: #060203; animation: fade .7s; }
+@keyframes fade { from { opacity: 0; } }
+.lobby { width: min(560px, 100%); padding: 22px 28px; text-align: center; }
+.modes { display: flex; gap: 12px; margin: 12px 0; justify-content: center; }
+.modes button { flex: 1; max-width: 280px; padding: 14px; display: grid; gap: 4px; } .modes b { font: bold 20px var(--serif); } .modes span { font-size: 13px; font-weight: normal; }
+.report { width: min(620px, 100%); display: grid; gap: 7px; }
+.report > * { animation: rise .6s both; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.report h2 { font-size: 30px; text-align: center; }
+.report .line { display: flex; gap: 16px; align-items: baseline; border-bottom: 1px solid #3d211b; padding: 3px 8px; font-size: 16px; }
+.report .line b { flex: 1; } .report .line span { min-width: 110px; text-align: right; } .report .line strong { min-width: 120px; text-align: right; font: bold 19px var(--num); }
+.report .total { border-bottom-color: var(--gold); } .report .line .big { font-size: 27px; color: #f2c76a; }
+.verdict { font: bold 30px var(--serif); text-align: center; padding: 6px; }
+.foot { text-align: center; margin-top: 10px; } .foot .big { font-size: 19px; padding: 11px 32px; }
+.foot table { margin: 10px auto; border-collapse: collapse; } .foot th, .foot td { padding: 3px 16px; text-align: right; } .foot th:first-child, .foot td:first-child { text-align: left; font-weight: bold; }
+@media (prefers-reduced-motion: reduce) { .report > *, #overlay.dark { animation-duration: .01s; } }
