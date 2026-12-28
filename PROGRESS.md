@@ -17,7 +17,7 @@
   - [x] scratch 刮刮樂
   - [x] race 動物賽跑
 - [ ] 8. 2F
-  - [ ] blackjack 21 點
+  - [x] blackjack 21 點
   - [ ] ten-half 十點半
   - [ ] sangong 三公
   - [ ] dragon-gate 射龍門
