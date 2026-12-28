@@ -12,7 +12,7 @@
 - [x] 5. day-cycle：模式、計時、目標、樓層、結算、重開
 - [x] 6. shop：票券、道具、商店
 - [ ] 7. 1F 其餘
-  - [ ] dragon-tiger 龍虎
+  - [x] dragon-tiger 龍虎
   - [ ] fish-prawn-crab 魚蝦蟹
   - [ ] scratch 刮刮樂
   - [ ] race 動物賽跑
