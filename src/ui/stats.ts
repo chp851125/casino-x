@@ -92,7 +92,7 @@ export class StatsView {
   private title() {
     const list = this.people
     const got = titlesOf(list.map(p => p[this.scope]))
-    return h('div', {class: 'titles'}, ...list.map((p, i) => h('div', {}, this.name(p), h('strong', {}, got[i].name), h('small', {}, got[i].why))))
+    return h('div', {class: 'titles'}, ...list.map((p, i) => h('div', {}, this.name(p), h('strong', {}, got[i].name), h('p', {}, h('b', {}, '原因'), got[i].why))))
   }
 
   private table() {

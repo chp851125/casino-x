@@ -170,6 +170,7 @@ small { font-size: 12px; color: #cdb48a; }
 .titles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .titles > div { display: grid; justify-items: center; gap: 2px; padding: 12px 10px; text-align: center; background: var(--ui); border: 1.5px solid #8a6232; border-radius: 10px; }
 .titles strong { font: bold 25px/1.35 var(--serif); color: var(--gold2); } .titles .who { max-width: 100%; }
+.titles p { margin: 4px 0 0; padding-top: 7px; width: 100%; border-top: 1px solid #6d4a28; font-size: 15px; line-height: 1.45; color: var(--text); text-wrap: balance; } .titles p b { margin-right: 7px; padding: 1px 6px; border-radius: 4px; font-size: 12px; color: #2a1210; background: var(--gold); }
 .stats .scroll { overflow-x: auto; } .stats table { border-collapse: collapse; width: 100%; font-size: 13px; white-space: nowrap; }
 .stats th, .stats td { text-align: right; padding: 6px 8px; border-bottom: 1px solid #3d211b; font-variant-numeric: tabular-nums; } .stats th { color: #cdb48a; }
 .stats th:first-child, .stats td:first-child { text-align: left; } .stats table .who { max-width: 110px; }
