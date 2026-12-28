@@ -77,6 +77,8 @@ export class WorldScene {
     this.view = {w: this.canvas.clientWidth, h: this.canvas.clientHeight}
     this.canvas.width = this.view.w * this.dpr
     this.canvas.height = this.view.h * this.dpr
+    // 視窗大小改變時鏡頭直接到位，邊緣才不會露出空白
+    this.cam = null
   }
 
   get mine() {
