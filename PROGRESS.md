@@ -27,7 +27,7 @@
   - [x] pachinko 柏青哥
 - [ ] 9. 3F
   - [x] baccarat 百家樂
-  - [ ] craps 花旗骰
+  - [x] craps 花旗骰
   - [x] video-poker 撲克機
   - [x] niuniu 妞妞
   - [ ] crash 爆點
