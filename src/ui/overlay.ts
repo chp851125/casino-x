@@ -6,6 +6,7 @@ import {PLAYER_COLORS} from '../render/theme'
 import type {ItemId} from '../config/items'
 import {h} from './dom'
 import {shopView} from './shop'
+import {StatsView} from './stats'
 
 export interface OverlayActions {
   onStart(mode: Mode): void
@@ -98,7 +99,7 @@ export class Overlay {
       h('div', {class: `verdict ${r.met ? 'win' : 'lose'}`}, r.met ? '達標！債還清了' : `還差 ${fmt(r.goal - r.before)}，還不出來…`),
       ...(r.met ? [h('div', {class: 'line'}, h('b', {}, '獲得票券'), h('strong', {}, `${r.tickets} 張`)), h('div', {class: 'line'}, h('b', {}, '剩餘籌碼'), h('strong', {class: 'big'}, fmt(r.left)))] : [])
     ]
-    if (ended) lines.push(this.ending(s, me, name))
+    if (ended) lines.push(this.ending(s, me))
     else
       lines.push(h('div', {class: 'foot'}, h('button', {type: 'button', class: 'primary big', onClick: () => {
         this.inShop = true
@@ -106,7 +107,10 @@ export class Overlay {
       }}, '前往商店')))
     lines.forEach((el, i) => ((el as HTMLElement).style.animationDelay = `${300 + i * LINE_MS}ms`))
     setTimeout(() => sound.play(r.met ? 'bigwin' : 'boom'), 300 + lines.findIndex(l => (l as HTMLElement).classList.contains('verdict')) * LINE_MS)
-    return h('div', {class: 'report'}, ...lines)
+    // 每個人的輸贏唸完後，旁邊才出現統計
+    const stats = new StatsView(r, p => p.name || name(p.slot), ended ? 'total' : 'today').root
+    stats.style.animationDelay = `${300 + (r.rows.length + 2) * LINE_MS}ms`
+    return h('div', {class: 'closing'}, h('div', {class: 'report'}, ...lines), stats)
   }
 
   private next(): HTMLElement {
@@ -114,14 +118,11 @@ export class Overlay {
     return h('div', {class: 'foot'}, this.readyBtn, this.waiting)
   }
 
-  private ending(s: Shared, me: number, name: (slot: number) => string) {
-    const all = [...s.past, ...s.players]
+  private ending(s: Shared, me: number) {
     return h(
       'div',
       {class: 'foot'},
       h('h2', {class: s.phase === 'won' ? 'win' : 'lose'}, s.phase === 'won' ? `撐過 ${s.day} 天，恭喜過關！` : `遊戲結束，撐了 ${s.day} 天`),
-      h('table', {}, h('tr', {}, h('th', {}, '累計'), h('th', {}, '贏'), h('th', {}, '輸'), h('th', {}, '淨額')),
-        ...all.map(p => h('tr', {}, h('td', {style: `color:${PLAYER_COLORS[p.slot]}`}, p.name || name(p.slot)), h('td', {}, fmt(p.total.won)), h('td', {}, fmt(p.total.lost)), h('td', {}, money(p.total.won - p.total.lost))))),
       me === 0 ? h('div', {}, h('h3', {}, '同一間房再來一局'), this.modeButtons()) : h('p', {class: 'hint'}, '等房主決定要不要再來一局。')
     )
   }

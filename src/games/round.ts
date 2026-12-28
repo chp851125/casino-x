@@ -66,8 +66,9 @@ export interface RoundSpec<R> {
 /** 大家一起下注、一起開獎的遊戲共用流程。 */
 export function roundGame<R>(spec: RoundSpec<R>): GameRules<RoundState<R>> {
   const lock = (c: Ctx, s: RoundState<R>) => {
-    c.cancel(s.timer)
+    // 開獎中的計時器負責付錢，不能取消
     if (s.phase !== 'bet' || !s.bets.length) return
+    c.cancel(s.timer)
     s.ready = []
     s.n++
     s.result = spec.roll(c.rng, s.bets)

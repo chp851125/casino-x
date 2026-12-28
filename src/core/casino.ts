@@ -6,6 +6,7 @@ import type {Ctx, GameRules} from '../games/types'
 import {applyItems, type Bag} from './items'
 import {fmt} from './money'
 import {cryptoRng, shuffle, type Rng} from './rng'
+import {Meter, type PlayerStats} from './stats'
 
 export interface Tally {
   won: number
@@ -33,6 +34,10 @@ export interface Report {
   met: boolean
   tickets: number
   left: number
+  /** 今天營業多久（毫秒） */
+  span: number
+  /** 所有下過注的人，包含已離開的 */
+  stats: PlayerStats[]
 }
 export interface Challenge {
   id: ChallengeId
@@ -146,6 +151,8 @@ export class Casino {
   private brokeAt: number | null = null
   private luck = new Map<number, Luck>()
   private played = new Set<GameId>()
+  private meters = new Map<PlayerInfo, Meter>()
+  private openedAt = 0
 
   constructor(private opt: CasinoOptions) {
     this.rng = opt.rng ?? cryptoRng
@@ -273,6 +280,7 @@ export class Casino {
       luck.regret = -net
     }
     this.count(slot, net)
+    this.meterOf(slot)?.bet(id, stake, base, net, allIn)
     this.log({slot, game: id, stake, net, ...(extra ? {bonus: effects.map(e => `${itemInfo(e.id).name} +${fmt(e.amount)}`).join('、')} : {})})
     this.unlock()
     this.dirty.add('shared')
@@ -284,6 +292,16 @@ export class Casino {
     for (const t of [p.today, p.total])
       if (net > 0) t.won += net
       else t.lost -= net
+    // 收工趕進度時用真正的時間，走勢才不會超出今天
+    this.meterOf(slot)?.money(net, this.clock() - this.openedAt)
+  }
+
+  private meterOf(slot: number): Meter | undefined {
+    const p = this.s.players.find(q => q.slot === slot)
+    if (!p) return
+    let m = this.meters.get(p)
+    if (!m) this.meters.set(p, (m = new Meter()))
+    return m
   }
 
   private luckOf(slot: number): Luck {
@@ -449,6 +467,7 @@ export class Casino {
     const {s} = this
     if (s.phase === 'day' || s.phase === 'night') return '這一局還沒結束'
     Object.assign(s, {mode: mode === 'endless' ? 'endless' : 'normal', day: 0, wallet: START_CHIPS, floor: 1, minBet: FLOORS[0].min, tickets: 0, bag: {}, owed: 0, log: [], past: [], report: null})
+    this.meters.clear()
     s.players = s.players.filter(p => p.on).map(p => ({...p, total: newTally()}))
     this.nextDay()
     return null
@@ -464,6 +483,8 @@ export class Casino {
     s.ready = []
     s.seats.fill(null)
     for (const p of s.players) p.today = newTally()
+    this.openedAt = this.clock()
+    for (const m of this.meters.values()) m.newDay()
     this.brokeAt = null
     this.luck.clear()
     this.played.clear()
@@ -510,9 +531,15 @@ export class Casino {
       .filter(p => p.on || p.today.won || p.today.lost)
       .map(p => ({slot: p.slot, name: p.name, ...p.today}))
     const before = s.wallet
+    const stats = [...s.past, ...s.players].flatMap(p => {
+      const m = p.on ? this.meterOf(p.slot)! : this.meters.get(p)
+      if (!m) return []
+      m.endDay(s.day)
+      return [{slot: p.slot, name: p.name, on: p.on, today: m.today, total: m.total, trail: m.trail, days: m.days}]
+    })
     if (met) s.wallet -= s.goal
     s.tickets += tickets
-    s.report = {day: s.day, rows, net: rows.reduce((a, r) => a + r.won - r.lost, 0), before, goal: s.goal, met, tickets, left: s.wallet}
+    s.report = {day: s.day, rows, net: rows.reduce((a, r) => a + r.won - r.lost, 0), before, goal: s.goal, met, tickets, left: s.wallet, span: this.clock() - this.openedAt, stats}
     s.phase = !met ? 'over' : s.mode === 'normal' && s.day >= NORMAL_DAYS ? 'won' : 'night'
     s.endsAt = null
     s.ready = []

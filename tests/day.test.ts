@@ -50,6 +50,16 @@ describe('一天的流程', () => {
     expect(t.s.wallet).toBe(600)
   })
 
+  it('開獎動畫播到一半收工，注還是會結算', () => {
+    const t = open()
+    t.bet(0, 100, 3)
+    t.wait(TIMING.betMs)
+    expect(t.c.atStake).toBe(100)
+    t.ready()
+    expect(t.s.report).toMatchObject({net: 200, before: 1200})
+    expect(t.c.atStake).toBe(0)
+  })
+
   it('全員按結束就提早收工，全員按 OK 才進下一天', () => {
     const t = open()
     t.c.toggleReady(0)
