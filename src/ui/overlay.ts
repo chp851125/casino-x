@@ -1,4 +1,5 @@
 import {NORMAL_DAYS} from '../config/balance'
+import {MAX_PLAYERS} from '../config/app'
 import {sound} from '../audio/sound'
 import type {Mode, Report, Shared} from '../core/casino'
 import {fmt, signed} from '../core/money'
@@ -41,12 +42,12 @@ export class Overlay {
     this.last = s
     if (s.phase === 'day') return this.hide()
     this.root.hidden = false
-    const key = `${s.phase}-${s.day}-${me}-${this.inShop}`
+    const key = `${s.phase}-${s.day}-${me}-${this.inShop}${s.phase === 'lobby' ? s.players.map(p => `-${p.slot}${p.on}${p.name}`).join('') : ''}`
     if (this.shown !== key) {
       this.shown = key
       this.readyBtn = null
       this.root.className = s.phase === 'lobby' ? '' : 'dark'
-      if (s.phase === 'lobby') this.root.replaceChildren(this.lobby(me === 0))
+      if (s.phase === 'lobby') this.root.replaceChildren(this.lobby(s, me === 0, name))
       else if (this.inShop) this.root.replaceChildren(h('div', {class: 'night'}, this.shop, this.next()))
       else this.root.replaceChildren(this.report(s, me, name))
     }
@@ -73,14 +74,16 @@ export class Overlay {
     )
   }
 
-  private lobby(isHost: boolean) {
+  private lobby(s: Shared, isHost: boolean, name: (slot: number) => string) {
+    const here = s.players.filter(p => p.on)
     return h(
       'div',
       {class: 'card lobby'},
       h('h2', {}, isHost ? '選擇模式，開始營業' : '等房主選模式'),
       h('p', {}, '大家共用一個錢包，一起賭、一起輸。每天結束要還當天的目標金額，還不出來就結束。'),
+      h('p', {class: 'here'}, `已到 ${here.length}／${MAX_PLAYERS} 人：`, ...here.map(p => h('b', {style: `color:${PLAYER_COLORS[p.slot]}`}, name(p.slot)))),
       isHost ? this.modeButtons() : h('p', {class: 'hint'}, '房主選好後就會開始第 1 天。'),
-      h('p', {class: 'hint'}, isHost ? '可以先等朋友到齊再開始；開始後還是能加入。' : '')
+      h('p', {class: 'hint'}, isHost ? '請等朋友到齊再開始，開始後就不能再加入了。' : '')
     )
   }
 
@@ -88,7 +91,7 @@ export class Overlay {
   private report(s: Shared, me: number, name: (slot: number) => string) {
     const r = s.report as Report
     const ended = s.phase !== 'night'
-    const lines: Node[] = [
+    const lines = [
       h('h2', {}, `第 ${r.day} 天結算`),
       ...r.rows.map(q =>
         h('div', {class: 'line'}, h('b', {style: `color:${PLAYER_COLORS[q.slot]}`}, q.name || name(q.slot)), h('span', {class: 'win'}, `贏 ${fmt(q.won)}`), h('span', {class: 'lose'}, `輸 ${fmt(q.lost)}`), money(q.won - q.lost))
@@ -97,8 +100,8 @@ export class Overlay {
       h('div', {class: 'line'}, h('b', {}, '收工時錢包'), h('strong', {}, fmt(r.before))),
       h('div', {class: 'line'}, h('b', {}, '目標金額'), h('strong', {}, fmt(r.goal))),
       h('div', {class: `verdict ${r.met ? 'win' : 'lose'}`}, r.met ? '達標！債還清了' : `還差 ${fmt(r.goal - r.before)}，還不出來…`),
-      ...(r.met ? [h('div', {class: 'line'}, h('b', {}, '獲得票券'), h('strong', {}, `${r.tickets} 張`)), h('div', {class: 'line'}, h('b', {}, '剩餘籌碼'), h('strong', {class: 'big'}, fmt(r.left)))] : [])
-    ]
+      ...(r.met ? [h('div', {class: 'line'}, h('b', {}, '獲得票券'), h('strong', {}, `${r.tickets} 張`)), r.aid ? h('div', {class: 'line'}, h('b', {}, `開工補助（補到 ${fmt(r.left)}）`), h('strong', {}, signed(r.aid))) : null, h('div', {class: 'line'}, h('b', {}, '剩餘籌碼'), h('strong', {class: 'big'}, fmt(r.left)))] : [])
+    ].filter(l => l !== null)
     if (ended) lines.push(this.ending(s, me))
     else
       lines.push(h('div', {class: 'foot'}, h('button', {type: 'button', class: 'primary big', onClick: () => {

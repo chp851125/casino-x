@@ -1,5 +1,7 @@
 import './ui/style.css'
+import {FLOORS} from './config/balance'
 import {gameInfo} from './config/games'
+import type {Shared} from './core/casino'
 import {floorTop, spawnPoint} from './core/map'
 import {fmt, signed} from './core/money'
 import {Client} from './game/client'
@@ -28,6 +30,11 @@ const overlay = new Overlay({onStart: mode => client?.start(mode), onReady: () =
   sound.play('coin')
   client?.buy(id, pay)
 }})
+/** 房主暫停時蓋住整個畫面，只有房主能按繼續 */
+const resume = h('button', {type: 'button', class: 'primary', onClick: () => client?.pause()}, '繼續遊戲')
+const waitHost = h('p', {}, '等房主按繼續。')
+const pauseView = h('div', {id: 'pause', hidden: true}, h('div', {class: 'card'}, h('h2', {}, '遊戲暫停'), h('p', {class: 'hint'}, '時間、開獎與下注都先停住。'), waitHost,
+  h('div', {class: 'buttons'}, resume, h('button', {type: 'button', onClick: () => confirmLeave('menu')}, '離開房間'))))
 let client: Client | null = null
 let hosting = false
 let hud: Hud | null = null
@@ -69,8 +76,10 @@ const menu = new Menu({
       menu.hide()
       // 多墊一筆瀏覽紀錄，按上一頁時才攔得到
       if (!history.state?.cx) history.pushState({cx: 1}, '')
-      hud = new Hud(config.roomId, {onEnd: () => client?.ready(), onUse: id => client?.use(id), onLeave: () => confirmLeave('menu'), onEmote: sendEmote})
+      hud = new Hud(config.roomId, {onEnd: () => client?.ready(), onPause: isHost ? () => client?.pause() : undefined, onUse: id => client?.use(id), onLeave: () => confirmLeave('menu'), onEmote: sendEmote})
       hud.root.hidden = false
+      panel.pauseBtn.hidden = resume.hidden = !isHost
+      waitHost.hidden = isHost
       app.append(hud.root)
       world.reset()
       world.me = c.slot
@@ -102,6 +111,9 @@ const menu = new Menu({
         if (s.phase !== 'day') panel.close()
         hud?.update(s, c.slot, nameOf)
         overlay.update(s, c.slot, nameOf)
+        const wasPaused = !pauseView.hidden
+        pauseView.hidden = s.paused === null
+        if (!wasPaused && s.paused !== null && hosting) resume.focus()
         // 新的一天大家回到門口集合
         if (s.phase === 'day' && s.day !== day) {
           day = s.day
@@ -179,6 +191,7 @@ function close(message: string) {
   hud?.root.remove()
   hud = null
   overlay.hide()
+  pauseView.hidden = true
   seenLog = -1
   day = 0
   lobbyView()
@@ -194,7 +207,7 @@ function lobbyView() {
   ;[[850, 660], [420, 650], [1710, 660], [1560, 400], [1010, 420]].forEach(([x, y], i) => world.put(i + 1, '', x, floorTop(1) + y))
 }
 
-app.append(canvas, prompt, panel.root, overlay.root, menu.root, toasts, asking.root)
+app.append(canvas, prompt, panel.root, pauseView, overlay.root, menu.root, toasts, asking.root)
 world.built = id => !!UIS[id]
 world.onOpen = id => {
   if (!panel.open(id)) toast(`${gameInfo(id).name}還在施工，先去別桌看看吧`)
@@ -202,6 +215,7 @@ world.onOpen = id => {
 world.onFar = () => toast('走近一點才能玩')
 panel.onOpen = id => client?.sit(id)
 panel.onClose = () => client?.sit(null)
+panel.onPause = () => client?.pause()
 panel.onUse = id => client?.use(id)
 panel.onAct = (g, a) => client?.act(g, a)
 lobbyView()
@@ -215,6 +229,7 @@ window.addEventListener('keydown', e => {
   }
   if (asking.isOpen) return
   if (e.target instanceof HTMLInputElement || !client || !menu.root.hidden) return
+  if (client.shared && client.shared.paused !== null) return
   if (e.code === 'Escape') panel.close()
   else if (/^(Digit|Numpad)[1-8]$/.test(e.code) && !e.repeat) sendEmote(Number(e.code.at(-1)) - 1)
   else if ((e.code === 'KeyE' || e.code === 'Enter') && !panel.game && !e.repeat && world.near) {
@@ -232,13 +247,21 @@ window.addEventListener('popstate', () => {
   confirmLeave('back')
 })
 
+/** 站在上鎖的樓梯前，說明怎麼開放。 */
+function gateText(s: Shared): string {
+  const f = FLOORS.find(q => q.floor === world.gateNear)
+  if (!f) return ''
+  if (s.booked >= f.floor) return `${f.floor}F 已達標，明天開工開放`
+  return `${f.floor}F 未開放：共用錢包達到 ${fmt(f.unlock)}${s.mode === 'endless' ? '，隔天開工' : ' '}就會開放（還差 ${fmt(f.unlock - s.wallet)}）`
+}
+
 let last = performance.now()
 function frame(now: number) {
   requestAnimationFrame(frame)
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
   const playing = inRoom()
-  world.active = playing && !asking.isOpen && !panel.game && client?.shared?.phase === 'day'
+  world.active = playing && !asking.isOpen && !panel.game && client?.shared?.phase === 'day' && client.shared.paused === null
   world.update(dt)
   const me = world.mine
   if (playing && me && now - sentAt > 100 && (me.x !== sent.x || me.y !== sent.y)) {
@@ -256,10 +279,12 @@ function frame(now: number) {
     })
   else world.draw(now)
   const near = world.active ? world.near : null
-  prompt.hidden = !near
-  if (near && prompt.dataset.id !== near.id) {
-    prompt.dataset.id = near.id
-    prompt.replaceChildren(h('kbd', {}, 'E'), `玩${gameInfo(near.id).name}`)
+  const gate = world.active && !near && s ? gateText(s) : ''
+  prompt.hidden = !near && !gate
+  const key = near?.id ?? gate
+  if (key && prompt.dataset.id !== key) {
+    prompt.dataset.id = key
+    prompt.replaceChildren(...(near ? [h('kbd', {}, 'E'), `玩${gameInfo(near.id).name}`] : [gate]))
   }
 }
 requestAnimationFrame(frame)
