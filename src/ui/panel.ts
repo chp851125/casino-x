@@ -1,4 +1,4 @@
-import {limitOf} from '../config/balance'
+import {HOT, limitOf} from '../config/balance'
 import {gameInfo, type GameId} from '../config/games'
 import {sound} from '../audio/sound'
 import {fmt, short, signed} from '../core/money'
@@ -121,7 +121,7 @@ export class Panel {
     const {rules, odds} = RULES[id]
     this.side.replaceChildren(
       h('section', {}, h('h3', {}, '同桌', h('small', {}, '　按 1～8 做表情')), this.people),
-      h('section', {class: 'grow'}, h('h3', {}, '怎麼玩'), h('ul', {}, ...rules.map(r => h('li', {}, r))), h('h3', {}, '賠率'), h('table', {}, ...odds.map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b))))),
+      h('section', {class: 'grow'}, h('p', {class: 'hot'}, `淨贏達下注 ${HOT.odds} 倍以上，再加碼 ${HOT.rate * 100}%`), h('h3', {}, '怎麼玩'), h('ul', {}, ...rules.map(r => h('li', {}, r))), h('h3', {}, '賠率'), h('table', {}, ...odds.map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b))))),
       h('section', {}, h('h3', {}, '這桌的輸贏'), this.feed)
     )
     this.root.hidden = false

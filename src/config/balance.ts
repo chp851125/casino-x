@@ -21,9 +21,11 @@ export function limitOf(floor: 1 | 2 | 3, goal: number): Limit {
   return floor < 3 ? f : {...f, max: Math.max(f.max, Math.floor((goal * TOP_SHARE) / 100) * 100)}
 }
 
-/** 每天收工時錢包要達到的金額，只看有沒有達到、不扣錢；一律高於起始籌碼，不賭就過不了；無限模式超過 12 天後，每天再乘上 GOAL_GROWTH。 */
-export const GOALS = [1_200, 1_300, 1_500, 1_700, 2_000, 2_400, 2_900, 3_500, 4_300, 5_300, 6_500, 8_000]
-export const GOAL_GROWTH = 1.5
+/** 每天收工時錢包要達到的金額，只看有沒有達到、不扣錢。每天約成長 35%，陡到只押一倍很難跟上，要靠高倍率；第 12 天後照 GOAL_GROWTH 繼續。 */
+export const GOALS = [1_200, 1_600, 2_200, 3_000, 4_000, 5_400, 7_300, 9_800, 13_000, 18_000, 24_000, 33_000]
+export const GOAL_GROWTH = 1.35
+/** 高倍加碼：淨贏達到下注的 odds 倍以上，再多給淨贏的 rate。沒有它，高倍率只是風險高，長期並不會比較賺。 */
+export const HOT = {odds: 5, rate: 0.2}
 export const NORMAL_DAYS = GOALS.length
 /** 一般模式每天的時間 */
 export const DAY_MS = 5 * 60_000

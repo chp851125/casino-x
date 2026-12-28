@@ -78,6 +78,7 @@ small { font-size: 12px; color: #cdb48a; }
 #panel section.grow { flex: 1; overflow: auto; min-height: 0; }
 #panel ul { margin: 2px 0 8px; padding-left: 17px; } #panel table { width: 100%; border-collapse: collapse; }
 #panel td { padding: 2px 0; border-top: 1px solid #4a2c1c; vertical-align: top; } #panel td:last-child { text-align: right; color: var(--gold2); font-weight: bold; padding-left: 8px; }
+#panel .hot { margin: 3px 0 6px; padding: 3px 8px; border-radius: 5px; background: var(--gold); color: #2a1210; font-weight: bold; }
 .people { display: flex; flex-wrap: wrap; gap: 2px 10px; }
 #panel .feed li { display: flex; justify-content: space-between; font-weight: bold; } #panel .feed { min-height: 20px; }
 .betbar { display: flex; align-items: center; gap: 9px; margin-top: 10px; font-weight: bold; }

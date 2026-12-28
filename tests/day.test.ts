@@ -216,12 +216,27 @@ describe('一天的流程', () => {
     })
   })
 
+  it('目標每天成長三成多；淨贏 5 倍以上加碼 20%，不到 5 倍沒有', () => {
+    for (let d = 1; d < 30; d++) {
+      const up = goalOf(d + 1) / goalOf(d)
+      expect(up).toBeGreaterThan(1.3)
+      expect(up).toBeLessThan(1.4)
+    }
+    for (const [x, net] of [[5, 400], [6, 500], [2, 100], [0, -100]]) {
+      const t = open()
+      t.s.goal = 1
+      t.bet(0, 100, x)
+      t.ready()
+      expect(t.s.report?.net).toBe(net + (x === 6 ? 100 : 0))
+    }
+  })
+
   it('開場押滿贏一把，一個人還到不了第 1 天的目標', () => {
     expect(START_CHIPS + limitOf(1, goalOf(1)).max).toBeLessThan(goalOf(1))
   })
 
-  it('一般模式三樓上限固定；無限模式後期跟著目標提高，才追得上', () => {
-    for (let d = 1; d <= NORMAL_DAYS; d++) expect(limitOf(3, goalOf(d)).max).toBe(FLOORS[2].max)
+  it('三樓上限前期固定，後期跟著目標提高，才追得上', () => {
+    for (let d = 1; d <= 7; d++) expect(limitOf(3, goalOf(d)).max).toBe(FLOORS[2].max)
     expect(limitOf(3, goalOf(30)).max).toBeGreaterThanOrEqual(goalOf(30) * 0.24)
   })
 

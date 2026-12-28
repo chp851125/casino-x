@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest'
+import {HOT} from '../../src/config/balance'
 import rules, {chances, gateBack, gateOdds, SHOT_MS, type Shot} from '../../src/games/dragon-gate/rules'
 import {openTable} from '../table'
 
@@ -41,7 +42,8 @@ describe('射龍門', () => {
       const r = q.third.r
       const want = r === x || r === y ? 'post' : pick === 'in' ? (r > x && r < y ? 'win' : 'miss') : (pick === 'hi' ? r > x : r < x) ? 'win' : 'miss'
       expect(q.last).toBe(want)
-      expect(t.wallet - before).toBe(Math.floor(100 * gateBack(q.last, q.mult) + 1e-6) - 100)
+      const net = Math.floor(100 * gateBack(q.last, q.mult) + 1e-6) - 100
+      expect(t.wallet - before).toBe(net + (net >= 100 * HOT.odds ? Math.floor(net * HOT.rate + 1e-6) : 0))
       seen.add(q.last)
     }
     expect(seen.size).toBe(3)
