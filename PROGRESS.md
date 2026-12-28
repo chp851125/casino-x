@@ -1,0 +1,42 @@
+# 進度
+
+- [x] 1. setup：CLAUDE.md、骨架、自動部署
+- [ ] 2. map：大地圖三層、走動、開關遊戲畫面
+- [ ] 3. online：房號密碼、角色同步、共用錢包、下注與結算介面
+- [ ] 4. 1F 第一批
+  - [ ] slots 拉霸機
+  - [ ] roulette 輪盤
+  - [ ] sicbo 骰寶
+  - [ ] wheel 幸運大轉盤
+  - [ ] hi-lo 猜大小連莊
+- [ ] 5. day-cycle：模式、計時、目標、樓層、結算、重開
+- [ ] 6. shop：票券、道具、商店
+- [ ] 7. 1F 其餘
+  - [ ] dragon-tiger 龍虎
+  - [ ] fish-prawn-crab 魚蝦蟹
+  - [ ] scratch 刮刮樂
+  - [ ] race 動物賽跑
+- [ ] 8. 2F
+  - [ ] blackjack 21 點
+  - [ ] ten-half 十點半
+  - [ ] sangong 三公
+  - [ ] dragon-gate 射龍門
+  - [ ] plinko 彈珠落球
+  - [ ] keno 基諾
+  - [ ] bingo 賓果
+  - [ ] pachinko 柏青哥
+- [ ] 9. 3F
+  - [ ] baccarat 百家樂
+  - [ ] craps 花旗骰
+  - [ ] video-poker 撲克機
+  - [ ] niuniu 妞妞
+  - [ ] crash 爆點
+  - [ ] mines 踩地雷
+  - [ ] tower 爬塔
+  - [ ] crossing 動物過馬路
+- [ ] 10. polish：美化、音效、表情、README
+- [ ] 11. check：逐條對照規格
+
+## 決定與原因
+- **不用 Phaser**：這款以賭桌介面為主，地圖用 Canvas 2D 就夠，打包檔小很多。連線、房間、部署與測試架構沿用 bubble-town-wash。
+- **美術**：2026-12-28 使用者看過三張樣張後選 A 復古金碧，並要求人物改成沒有五官的人形，只用顏色區分。
