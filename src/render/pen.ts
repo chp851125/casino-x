@@ -19,6 +19,20 @@ export interface CardFace {
   /** 0 黑桃、1 紅心、2 方塊、3 梅花 */
   s: number
 }
+/** 2–10 點花色的位置，x、y 為 -1 到 1，和真牌一樣排列 */
+const T = 1 / 3
+const PIPS: Record<number, [number, number][]> = {
+  2: [[0, -1], [0, 1]],
+  3: [[0, -1], [0, 0], [0, 1]],
+  4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+  5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
+  6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
+  7: [[-1, -1], [1, -1], [0, -0.5], [-1, 0], [1, 0], [-1, 1], [1, 1]],
+  8: [[-1, -1], [1, -1], [0, -0.5], [-1, 0], [1, 0], [0, 0.5], [-1, 1], [1, 1]],
+  9: [[-1, -1], [1, -1], [-1, -T], [1, -T], [0, 0], [-1, T], [1, T], [-1, 1], [1, 1]],
+  10: [[-1, -1], [1, -1], [0, -2 * T], [-1, -T], [1, -T], [-1, T], [1, T], [0, 2 * T], [-1, 1], [1, 1]]
+}
+
 export const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
 export const SUITS = ['♠', '♥', '♦', '♣']
 
@@ -219,14 +233,63 @@ export class Pen {
         for (let i = -2; i <= 2; i++) for (let j = -3; j <= 3; j++) if ((i + j) % 2 === 0) this.poly([i * 7, j * 7 - 4, i * 7 + 4, j * 7, i * 7, j * 7 + 4, i * 7 - 4, j * 7], '#d9a94a88', 0)
         return
       }
-      const col = f.s === 1 || f.s === 2 ? '#c8283a' : '#22202a'
-      this.text(RANKS[f.r], -13, -20, 16, col, 'center', NUM, 17)
-      this.text(SUITS[f.s], -13, -6, 12, col)
+      const red = f.s === 1 || f.s === 2
+      const col = red ? '#c8283a' : '#22202a'
+      if (s < 0.6) {
+        // 小張的牌只留大字，才看得清楚
+        this.text(RANKS[f.r], -10, -17, 20, col, 'center', NUM, 21)
+        this.text(SUITS[f.s], 3, 9, 32, col)
+        return
+      }
+      const half = (draw: () => void) => {
+        draw()
+        this.at(0, 0, draw, Math.PI)
+      }
+      half(() => {
+        this.text(RANKS[f.r], -16.6, -24, 11.5, col, 'center', NUM, 9.5)
+        this.text(SUITS[f.s], -16.6, -14.5, 8.5, col)
+      })
       if (f.r > 10) {
-        this.rr(-4, -17, 21, 40, 3, f.s === 1 || f.s === 2 ? '#f6d9c8' : '#d8dcea', 0.8)
-        this.text(['♞', '♛', '♚'][f.r - 11], 6.5, 3, 25, col)
-      } else this.text(SUITS[f.s], 5, 8, 30, col)
+        this.rr(-11, -25, 22, 50, 3, red ? '#fbe3d6' : '#dfe4f2', 0.7)
+        this.court(f.r, red)
+      } else if (f.r === 1) this.text(SUITS[f.s], 0, 1, 27, col)
+      else for (const [px, py] of PIPS[f.r]) this.at(px * 6.9, py * 20, () => this.text(SUITS[f.s], 0, 0.4, 10.5, col), py > 0 ? Math.PI : 0)
     }, 0, s * Math.max(0.04, Math.abs(flip * 2 - 1)), s)
+  }
+
+  /** J、Q、K 的小人：和場內一樣的圓頭素面人偶，靠帽子與皇冠區分。 */
+  private court(r: number, red: boolean) {
+    const skin = red ? '#d8404e' : '#3d4a72'
+    const gold = '#f0bc3c'
+    // 身體
+    if (r === 12) this.poly([-4, 1, -9, 20, 9, 20, 4, 1], skin, 0.8)
+    else {
+      this.rr(-5.6, 12, 4.8, 10, 2.2, skin, 0.8)
+      this.rr(0.8, 12, 4.8, 10, 2.2, skin, 0.8)
+    }
+    this.line([-5.5, 5, -8, 12], skin, 3)
+    this.line([5.5, 5, 8, 12], skin, 3)
+    this.rr(-6, 0, 12, r === 12 ? 12 : 16, 5, skin, 0.8)
+    if (r === 13) {
+      // 國王披風的金邊與權杖
+      this.poly([-6, 2, 0, 7, 6, 2, 4, 0, -4, 0], gold, 0.6)
+      this.line([9, 20, 9, 2], gold, 1.4)
+      this.el(9, 1, 1.9, 1.9, gold, 0.5)
+    } else if (r === 12) this.line([-7.4, 17, 7.4, 17], gold, 1.4)
+    else this.line([-5.6, 9.5, 5.6, 9.5], gold, 1.6)
+    this.el(0, -6.5, 7.6, 7.6, skin, 0.8)
+    if (r === 11) {
+      // 侍衛帽與羽毛
+      this.poly([-8, -10, -6, -17.5, 5, -18.5, 8, -10], '#3a8a5a', 0.8)
+      this.line([-8.6, -10, 8.6, -10], gold, 2)
+      this.line([4, -15, 7, -21, 9.5, -21.5], '#ffffff', 2)
+    } else if (r === 12) {
+      this.poly([-5.6, -12, -6.8, -18, -3, -15.4, 0, -20.4, 3, -15.4, 6.8, -18, 5.6, -12], gold, 0.8)
+      this.el(0, -20.4, 1.3, 1.3, '#ff7aa8', 0.4)
+    } else {
+      this.poly([-7.2, -10.5, -9.2, -20.5, -4.4, -16, 0, -23, 4.4, -16, 9.2, -20.5, 7.2, -10.5], gold, 0.9)
+      for (const x of [-4, 0, 4]) this.el(x, -12.8, 1.2, 1.2, x ? '#4aa0e8' : '#d8303e', 0)
+    }
   }
 
   /** 骰子，點數 1–6。 */
