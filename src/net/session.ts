@@ -13,6 +13,7 @@ export type CloseReason =
   | 'relay-failed'
   | 'version'
   | 'moved'
+  | 'started'
   | 'left'
 
 export const CLOSE_TEXT: Record<CloseReason, string> = {
@@ -25,6 +26,7 @@ export const CLOSE_TEXT: Record<CloseReason, string> = {
   'relay-failed': '連不上配對伺服器，請檢查網路後再試一次',
   version: '你和房主的遊戲版本不同，請雙方都重新整理網頁',
   moved: '這個房間已經在另一個分頁開啟',
+  started: '這間房已經開始玩了，等這一局結束，或請房主重開一間',
   left: ''
 }
 
@@ -54,6 +56,8 @@ export interface SessionEvents {
   onBinary?(data: Uint8Array, meta: unknown, peer: string): void
   /** 房主端：有人入座（含重連），該傳目前狀態給他 */
   onSeated?(slot: number, peer: string, cid: string): void
+  /** 房主端：這個人現在能不能入座；沒給就一律可以 */
+  admits?(cid: string): boolean
   /** 房主端：有人用錯的密碼想加入 */
   onStranger?(): void
 }
@@ -268,6 +272,7 @@ export class Session {
     const before = this.roster.find(r => r.slot === old)
     // 報到訊息可能重複送達，已入座就只回覆座位
     if (before?.peer === peer) return this.send({t: 'welcome', slot: before.slot} satisfies RoomMsg, peer)
+    if (this.events.admits?.(cid) === false) return this.send({t: 'reject', why: 'started'} satisfies RoomMsg, peer)
     // 同一人從新分頁或新連線回來：由新連線接手原座位，並讓舊分頁知道
     if (before) this.send({t: 'reject', why: 'moved'} satisfies RoomMsg, before.peer)
     this.roster = this.roster.filter(r => r.peer !== peer && r !== before)

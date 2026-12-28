@@ -1,6 +1,6 @@
 import type {GameId} from '../config/games'
 import type {ItemId} from '../config/items'
-import {Casino, type Mode, type Shared} from '../core/casino'
+import {Casino, gameTime, type Mode, type Shared} from '../core/casino'
 import {RULES} from '../games/registry'
 import type {RosterEntry} from '../net/protocol'
 import {Session, type CloseReason, type SessionState} from '../net/session'
@@ -12,6 +12,7 @@ type Ask =
   | {t: 'a'; g: GameId; a: object}
   | {t: 'sit'; g: GameId | null}
   | {t: 'ready'}
+  | {t: 'pause'}
   | {t: 'buy'; id: ItemId; pay: 'tickets' | 'chips'}
   | {t: 'use'; id: ItemId}
   | {t: 'start'; mode: Mode}
@@ -55,6 +56,7 @@ export class Client {
         this.sendAll(peer)
         this.flush()
       },
+      admits: id => this.casino!.admits(id),
       onStranger: () => events.onStranger(),
       onMessage: (m, peer) => this.message(m, peer)
     }, name)
@@ -70,9 +72,10 @@ export class Client {
   get slot() {
     return this.session.slot
   }
-  /** 房主時鐘的現在時間 */
+  /** 現在的遊戲時間：以房主時鐘為準，扣掉暫停 */
   get now() {
-    return Date.now() + (this.offset ?? 0)
+    const wall = Date.now() + (this.offset ?? 0)
+    return this.shared ? gameTime(this.shared, wall) : wall
   }
 
   act(g: GameId, a: object) {
@@ -83,6 +86,9 @@ export class Client {
   }
   ready() {
     this.ask({t: 'ready'})
+  }
+  pause() {
+    this.ask({t: 'pause'})
   }
   buy(id: ItemId, pay: 'tickets' | 'chips') {
     this.ask({t: 'buy', id, pay})
@@ -118,6 +124,8 @@ export class Client {
         return null
       case 'ready':
         return c.toggleReady(slot)
+      case 'pause':
+        return slot === 0 ? c.pause() : '只有房主能暫停'
       case 'buy':
         return c.buy(slot, m.id, m.pay)
       case 'use':
@@ -157,7 +165,8 @@ export class Client {
   private flush() {
     const c = this.casino!
     const {shared, games} = c.take()
-    const now = c.now
+    // 校時用真正的時鐘，不能用會停住的遊戲時間
+    const now = Date.now()
     for (const g of games) {
       // 複製一份，畫面拿到的才不會被莊家後續改動
       const v = structuredClone(c.view(g))
@@ -173,8 +182,8 @@ export class Client {
   /** 有人入座時補傳全部狀態。 */
   private sendAll(peer: string) {
     const c = this.casino!
-    this.session.send({t: 's', s: c.s, now: c.now}, peer)
-    for (const g of c.games) this.session.send({t: 'g', g, v: c.view(g), now: c.now}, peer)
+    this.session.send({t: 's', s: c.s, now: Date.now()}, peer)
+    for (const g of c.games) this.session.send({t: 'g', g, v: c.view(g), now: Date.now()}, peer)
   }
 
   leave() {

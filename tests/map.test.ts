@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {GAMES} from '../src/config/games'
-import {blocked, DECOR, floorAt, floorTop, nearTable, spawnPoint, step, TABLES, WORLD} from '../src/core/map'
+import {blocked, DECOR, floorAt, floorTop, gateRect, nearGate, nearTable, spawnPoint, step, TABLES, WORLD} from '../src/core/map'
 
 /** 用格子搜尋從出生點走得到的地方。 */
 function reachable(unlocked: number) {
@@ -42,6 +42,16 @@ describe('大地圖', () => {
   it('解鎖幾樓就走得到幾樓的所有桌子', () => {
     for (const f of [1, 2, 3])
       expect([...reachable(f)].sort()).toEqual(GAMES.filter(g => g.floor <= f).map(g => g.id).sort())
+  })
+
+  it('走到上鎖的門前會認出是哪一層，開放後就不提示', () => {
+    for (const f of [2, 3] as const) {
+      const g = gateRect(f)
+      const [x, y] = [g.x + g.w / 2, g.y + g.h + 20]
+      expect(blocked(x, y, f - 1)).toBe(false)
+      expect([nearGate(x, y, f - 1), nearGate(x, y, f)]).toEqual([f, null])
+    }
+    expect(nearGate(spawnPoint(0).x, spawnPoint(0).y, 1)).toBeNull()
   })
 
   it('六個出生點都站得住，往牆走不會穿過去', () => {

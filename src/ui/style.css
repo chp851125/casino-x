@@ -22,7 +22,7 @@ input { font: inherit; user-select: text; color: #fff3d6; background: #1a0c0b; b
 .card { background: rgba(42, 21, 18, .95); border: 2px solid var(--gold); border-radius: 13px; box-shadow: 0 4px 18px rgba(0, 0, 0, .5); }
 .hint { font-size: 13px; color: #cdb48a; margin: 6px 0; }
 
-#prompt { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); padding: 9px 20px; font-size: 17px; font-weight: bold; pointer-events: none; }
+#prompt { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); width: max-content; max-width: 92%; text-align: center; padding: 9px 20px; font-size: 17px; font-weight: bold; pointer-events: none; }
 #prompt kbd { background: var(--gold); color: #2a1210; border-radius: 5px; padding: 1px 9px; margin-right: 8px; font-family: var(--num); }
 #toasts { position: absolute; top: 92px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; pointer-events: none; z-index: 60; }
 #toasts div { padding: 8px 20px; font-weight: bold; animation: pop .2s; }
@@ -32,7 +32,9 @@ input { font: inherit; user-select: text; color: #fff3d6; background: #1a0c0b; b
 #panel > .card { padding: 12px 14px 14px; }
 #panel header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
 #panel header h2 { font-size: 24px; }
-#panel header button { margin-left: auto; }
+#panel header .gap { flex: 1; }
+#pause { position: absolute; inset: 0; z-index: 25; display: grid; place-items: center; background: rgba(12, 4, 6, .72); }
+#pause .card { min-width: min(380px, 90%); padding: 24px 34px; text-align: center; } #pause h2 { font-size: 32px; } #pause .buttons { justify-content: center; }
 #panel .stage { display: block; border-radius: 10px; background: #144d35; }
 @media (prefers-reduced-motion: reduce) { #toasts div { animation: none; } }
 
@@ -92,6 +94,7 @@ small { font-size: 12px; color: #cdb48a; }
 #overlay.dark { background: #060203; animation: fade .7s; }
 @keyframes fade { from { opacity: 0; } }
 .lobby { width: min(560px, 100%); padding: 22px 28px; text-align: center; }
+.here { font-weight: bold; } .here b { margin-right: 10px; }
 .modes { display: flex; gap: 12px; margin: 12px 0; justify-content: center; }
 .modes button { flex: 1; max-width: 280px; padding: 14px; display: grid; gap: 4px; } .modes b { font: bold 20px var(--serif); } .modes span { font-size: 13px; font-weight: normal; }
 .report { width: min(620px, 100%); display: grid; gap: 7px; }

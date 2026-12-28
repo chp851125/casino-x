@@ -1,5 +1,5 @@
 import {gameInfo, type GameId} from '../config/games'
-import {DECOR, FLOOR_H, floorTop, gateRect, nearTable, step, TABLES, WORLD, type TableSpot} from '../core/map'
+import {DECOR, FLOOR_H, floorTop, gateRect, nearGate, nearTable, step, TABLES, WORLD, type TableSpot} from '../core/map'
 import {Pen, TAU, type Ctx2D} from './pen'
 import {drawPerson} from './person'
 import {drawDecor, drawFloor} from './room'
@@ -44,6 +44,8 @@ export class WorldScene {
   /** 沒有開著遊戲或選單時才能走動 */
   active = true
   near: TableSpot | null = null
+  /** 身邊還沒開放的樓層 */
+  gateNear: 2 | 3 | null = null
   seats: (GameId | null)[] = []
   built: (id: GameId) => boolean = () => false
   onOpen: (id: GameId) => void = () => {}
@@ -115,6 +117,7 @@ export class WorldScene {
       if (dx) me.face = Math.sign(dx)
       ;({x: me.x, y: me.y} = p)
       this.near = nearTable(me.x, me.y)
+      this.gateNear = nearGate(me.x, me.y, this.unlocked)
     }
     for (const w of this.walkers.values()) {
       if (w !== me) {
@@ -275,6 +278,7 @@ export class WorldScene {
     this.floats = []
     this.cam = null
     this.near = null
+    this.gateNear = null
     this.seats = []
   }
 }

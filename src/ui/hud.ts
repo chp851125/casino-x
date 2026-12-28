@@ -13,6 +13,8 @@ import {drawEmote, EMOTES} from '../render/emotes'
 
 export interface HudActions {
   onEnd(): void
+  /** 只有房主有；沒給就不顯示暫停鈕 */
+  onPause?(): void
   onUse(id: ItemId): void
   onLeave(): void
   onEmote(i: number): void
@@ -46,6 +48,7 @@ export class Hud {
   private info = h('div', {class: 'info'})
   private clock = h('b', {class: 'clock'})
   private end = h('button', {type: 'button', class: 'end'})
+  private pause = h('button', {type: 'button', hidden: true, onClick: () => this.actions.onPause?.()}, '暫停')
   private players = h('div', {class: 'players'})
   private feed = h('ol', {class: 'feed'})
   private quests = h('div', {class: 'card quests'})
@@ -69,7 +72,7 @@ export class Hud {
     this.end.addEventListener('click', () => actions.onEnd())
     this.root.append(
       h('div', {class: 'card purse'}, h('i', {class: 'coin-icon'}), h('div', {}, h('small', {}, '共用錢包'), this.wallet), this.info, h('div', {class: 'timer'}, this.clock, this.end)),
-      h('div', {class: 'corner'}, copy, this.mute, h('button', {type: 'button', onClick: () => actions.onLeave()}, '離開')),
+      h('div', {class: 'corner'}, copy, this.mute, this.pause, h('button', {type: 'button', onClick: () => actions.onLeave()}, '離開')),
       h('div', {class: 'side'}, this.players, this.quests),
       this.bag,
       emoteBar(i => actions.onEmote(i)),
@@ -102,6 +105,7 @@ export class Hud {
       h('span', {}, `最低下注 ${fmt(s.minBet)}`)
     )
     this.end.hidden = !open
+    this.pause.hidden = !open || !this.actions.onPause
     this.end.textContent = `${s.ready.includes(me) ? '取消' : '結束今天'}${online > 1 ? ` ${s.ready.length}/${online}` : ''}`
     this.players.replaceChildren(
       ...s.players.map(p =>

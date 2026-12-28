@@ -36,6 +36,9 @@ export class Panel {
   game: GameId | null = null
   onOpen: (id: GameId) => void = () => {}
   onClose: () => void = () => {}
+  onPause: () => void = () => {}
+  /** 房主才看得到暫停鈕 */
+  readonly pauseBtn = h('button', {type: 'button', hidden: true, onClick: () => this.onPause()}, '暫停')
   onAct: (game: GameId, action: object) => void = () => {}
   private title = h('h2')
   private status = h('span', {class: 'status'})
@@ -71,7 +74,7 @@ export class Panel {
       h(
         'div',
         {class: 'card'},
-        h('header', {}, this.title, this.status, h('button', {type: 'button', onClick: () => this.close()}, '回大廳 Esc')),
+        h('header', {}, this.title, this.status, h('span', {class: 'gap'}), this.pauseBtn, h('button', {type: 'button', onClick: () => this.close()}, '回大廳 Esc')),
         h('div', {class: 'row'}, this.canvas, this.side),
         h('div', {class: 'betbar'}, h('span', {}, '每注金額'), this.coins, this.input, half, twice, all, this.tools)
       )
