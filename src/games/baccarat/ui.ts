@@ -29,11 +29,11 @@ const ui: GameUI<RoundState<Coup>> = {
       if (v.phase === 'reveal') once(u, 'bell', v.n, () => u.sfx('bell'))
     }
     const win = (key: string) => done && v.phase === 'reveal' && bacPay(key, r!) > 1
-    betZone(u, v, 'pp', 30, 232, 150, 88, {label: '閒對', sub: '11 : 1', size: 24, color: '#244a8ecc', win: win('pp'), chips: [150, 292]})
-    betZone(u, v, 'player', 30, 328, 320, 108, {label: '閒', sub: '1 : 1', size: 40, color: '#2f62b8cc', win: win('player'), chips: [270, 384]})
+    betZone(u, v, 'pp', 30, 232, 150, 88, {label: '閒對', sub: '11 : 1', size: 20, color: '#244a8ecc', win: win('pp'), chips: [150, 299]})
+    betZone(u, v, 'player', 30, 328, 320, 108, {label: '閒', sub: '1 : 1', size: 40, color: '#2f62b8cc', win: win('player'), chips: [278, 384]})
     betZone(u, v, 'tie', 190, 232, 580, 88, {label: '和', sub: '8 : 1', size: 32, color: '#1f7a4acc', win: win('tie'), chips: [650, 272]})
-    betZone(u, v, 'banker', 610, 328, 320, 108, {label: '莊', sub: '0.95 : 1', size: 40, color: '#b02a38cc', win: win('banker'), chips: [850, 384]})
-    betZone(u, v, 'bp', 780, 232, 150, 88, {label: '莊對', sub: '11 : 1', size: 24, color: '#8e2432cc', win: win('bp'), chips: [900, 292]})
+    betZone(u, v, 'banker', 610, 328, 320, 108, {label: '莊', sub: '0.95 : 1', size: 40, color: '#b02a38cc', win: win('banker'), chips: [858, 384]})
+    betZone(u, v, 'bp', 780, 232, 150, 88, {label: '莊對', sub: '11 : 1', size: 20, color: '#8e2432cc', win: win('bp'), chips: [900, 299]})
     // 珠盤路
     p.rr(362, 328, 236, 108, 8, 'rgba(250,240,215,.92)', 1)
     p.text('路單', 480, 342, 12, '#6a4a2a')
