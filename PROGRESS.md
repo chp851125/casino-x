@@ -7,7 +7,7 @@
   - [x] slots 拉霸機
   - [x] roulette 輪盤
   - [x] sicbo 骰寶
-  - [ ] wheel 幸運大轉盤
+  - [x] wheel 幸運大轉盤
   - [ ] hi-lo 猜大小連莊
 - [ ] 5. day-cycle：模式、計時、目標、樓層、結算、重開
 - [ ] 6. shop：票券、道具、商店
