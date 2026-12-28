@@ -51,9 +51,11 @@ export interface RoundSpec<R> {
     over(result: R): boolean
     move(c: Ctx, result: R, slot: number, a: any): string | null
     /** 逾時、斷線、收工時代為停牌 */
-    stand(result: R, slot: number): void
+    stand(result: R, slot: number, now: number): void
     /** 莊家補牌 */
     open(result: R): void
+    /** 不用倒數、自己決定何時結束的遊戲（爆點）；呼叫 end 就開獎 */
+    run?(c: Ctx, result: R, bets: Bet[], end: () => void): void
   }
   /** 中途會加注的遊戲：直接算出 [總下注, 拿回] */
   settle?(bet: Bet, result: R): [number, number]
@@ -73,6 +75,11 @@ export function roundGame<R>(spec: RoundSpec<R>): GameRules<RoundState<R>> {
     for (const b of s.bets) (s.last[b.slot] ??= []).push([b.key, b.amt])
     s.phase = 'play'
     if (!spec.play || spec.play.over(s.result)) return open(c, s)
+    if (spec.play.run) {
+      s.until = null
+      const n = s.n
+      return spec.play.run(c, s.result, s.bets, () => s.phase === 'play' && s.n === n && open(c, s))
+    }
     think(c, s, TIMING.decideMs)
   }
   /** 決定時間，到了就全部停牌 */
@@ -83,7 +90,7 @@ export function roundGame<R>(spec: RoundSpec<R>): GameRules<RoundState<R>> {
   }
   const standAll = (c: Ctx, s: RoundState<R>) => {
     if (s.phase !== 'play') return
-    for (const b of s.bets) spec.play!.stand(s.result!, b.slot)
+    for (const b of s.bets) spec.play!.stand(s.result!, b.slot, c.now)
     open(c, s)
   }
   const open = (c: Ctx, s: RoundState<R>) => {
@@ -150,7 +157,7 @@ export function roundGame<R>(spec: RoundSpec<R>): GameRules<RoundState<R>> {
         if (error) return error
         if (spec.play!.over(s.result!)) open(c, s)
         // 還有決定要做時，至少留 12 秒
-        else if (s.until! < c.now + 12_000) think(c, s, 12_000)
+        else if (s.until !== null && s.until < c.now + 12_000) think(c, s, 12_000)
         return null
       }
       if (s.phase !== 'bet') return '開獎中，請等下一局'
@@ -188,7 +195,7 @@ export function roundGame<R>(spec: RoundSpec<R>): GameRules<RoundState<R>> {
     // 已經下的注照常開獎，不必等斷線的人按鈕
     drop(c, s, slot) {
       if (s.phase === 'play' && s.bets.some(b => b.slot === slot)) {
-        spec.play!.stand(s.result!, slot)
+        spec.play!.stand(s.result!, slot, c.now)
         if (spec.play!.over(s.result!)) open(c, s)
       } else check(c, s)
     }

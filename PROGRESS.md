@@ -30,7 +30,7 @@
   - [x] craps 花旗骰
   - [x] video-poker 撲克機
   - [x] niuniu 妞妞
-  - [ ] crash 爆點
+  - [x] crash 爆點
   - [ ] mines 踩地雷
   - [ ] tower 爬塔
   - [ ] crossing 動物過馬路
