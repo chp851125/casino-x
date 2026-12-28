@@ -160,6 +160,34 @@ describe('商店與使用道具', () => {
     t.wait(100)
     expect([t.s.wallet, t.s.phase]).toEqual([10 * FX.amulet, 'day'])
   })
+  it('收工結算才輸光時，保底護符也會生效', () => {
+    const t = open()
+    t.s.goal = 100
+    t.s.bag = {amulet: 1}
+    t.c.act(0, 'roulette', {a: 'bet', k: 'x0', n: 1000})
+    t.ready()
+    expect([t.s.phase, t.s.wallet]).toEqual(['night', 10 * FX.amulet - 100])
+  })
+  it('用籌碼買道具時，錢包至少留一次最低下注', () => {
+    const t = open()
+    t.ready()
+    const price = chipPrice(itemInfo('scarf'), goalOf(2))
+    t.s.wallet = price + 9
+    expect(t.c.buy(0, 'scarf', 'chips')).toContain('至少要留')
+    t.s.wallet = price + 10
+    expect(t.c.buy(0, 'scarf', 'chips')).toBeNull()
+  })
+  it('下注再收回不能刷挑戰，開獎後才算', () => {
+    const t = open()
+    t.s.challenges = [{id: 'volume', have: 0, need: 60, done: false}, {id: 'games', have: 0, need: 4, done: false}]
+    for (let i = 0; i < 5; i++) {
+      t.c.act(0, 'roulette', {a: 'bet', k: 'x0', n: 500})
+      t.c.act(0, 'roulette', {a: 'undo'})
+    }
+    expect([t.s.wallet, t.s.challenges[0].have, t.s.challenges[1].have]).toEqual([1000, 0, 0])
+    t.round(0, 100, 0)
+    expect([t.s.challenges[0].have, t.s.challenges[1].have]).toEqual([10, 1])
+  })
   it('全下輸掉時保險箱生效，紀錄看得到道具', () => {
     const t = open()
     t.s.bag = {allin: 1}
