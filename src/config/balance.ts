@@ -9,7 +9,7 @@ export const FLOORS = [
 ] as const
 
 /** 每天要還的目標金額；無限模式超過 12 天後，每天再乘上 GOAL_GROWTH。 */
-export const GOALS = [500, 800, 1_300, 2_100, 3_400, 5_500, 8_500, 13_000, 20_000, 30_000, 45_000, 70_000]
+export const GOALS = [200, 350, 600, 1_000, 1_700, 2_800, 4_500, 7_000, 11_000, 17_000, 26_000, 40_000]
 export const GOAL_GROWTH = 1.5
 export const NORMAL_DAYS = GOALS.length
 /** 一般模式每天的時間 */

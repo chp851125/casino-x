@@ -72,6 +72,8 @@ function open(mode = 'normal', players = 2) {
   const c = new Casino({games: {roulette: toy}, rng: seeded(3), clock: () => now})
   for (let i = 0; i < players; i++) c.join(i, `玩家${i}`, `c${i}`)
   c.start(mode)
+  // 固定目標，調整平衡數值時測試不用跟著改
+  c.s.goal = 500
   c.s.challenges = []
   const wait = (ms: number) => {
     now += ms
@@ -131,13 +133,14 @@ describe('商店與使用道具', () => {
     t.c.use(0, 'hourglass')
     expect(t.s.endsAt).toBe(DAY_MS + 60_000)
     t.c.use(0, 'coupon')
-    expect(t.s.goal).toBe(450)
+    const cut = goalOf(1)
+    expect(t.s.goal).toBe(500 - cut * FX.coupon)
     t.c.use(0, 'installment')
-    expect(t.s.goal).toBe(300)
+    expect(t.s.goal).toBe(500 - cut * (FX.coupon + FX.installment))
     expect(t.s.bag).toEqual({})
     t.ready()
     t.ready()
-    expect(t.s.goal).toBe(goalOf(2) + 150)
+    expect(t.s.goal).toBe(goalOf(2) + cut * FX.installment)
   })
   it('定存單隔天入帳，票夾多拿票券', () => {
     const t = open()
