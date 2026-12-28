@@ -102,7 +102,7 @@ export class Hud {
     this.info.replaceChildren(
       h('span', {}, s.day ? `第 ${s.day} 天${s.mode === 'normal' ? `／${NORMAL_DAYS}` : '・無限'}` : '尚未開始'),
       h('span', {class: s.wallet >= s.goal ? 'win' : ''}, `今天目標 ${fmt(s.goal)}`),
-      h('span', {}, `最低下注 ${fmt(s.minBet)}`)
+      h('span', {}, s.floor > 1 ? `已開放 1F～${s.floor}F` : '目前只開放 1F')
     )
     this.end.hidden = !open
     this.pause.hidden = !open || !this.actions.onPause

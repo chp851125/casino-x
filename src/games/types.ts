@@ -8,7 +8,7 @@ export interface Ctx {
   readonly now: number
   /**
    * 從共用錢包扣款下注。回傳錯誤文字，成功則為 null。
-   * follow：加倍、分牌、保險等追加注，不受最低下注限制。
+   * follow：加倍、分牌、保險等追加注，不受最低與最高下注限制。
    */
   wager(slot: number, amount: unknown, follow?: boolean): string | null
   /** 開獎前收回下注 */

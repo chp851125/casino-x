@@ -6,7 +6,7 @@ import type {GameRules} from '../src/games/types'
 /** 測試用的單桌賭場，時間由測試控制。 */
 export function openTable(rules: GameRules, {seed = 1, wallet = 1_000_000, players = 1, rng}: {seed?: number; wallet?: number; players?: number; rng?: Rng} = {}) {
   let now = 1000
-  const casino = new Casino({games: {[rules.id]: rules}, rng: rng ?? seeded(seed), clock: () => now})
+  const casino = new Casino({games: {[rules.id]: rules}, rng: rng ?? seeded(seed), clock: () => now, limit: () => ({min: 10, max: Infinity, chips: []})})
   for (let i = 0; i < players; i++) {
     casino.join(i, `玩家${i}`, `c${i}`)
   }
@@ -15,9 +15,7 @@ export function openTable(rules: GameRules, {seed = 1, wallet = 1_000_000, playe
   for (let i = 0; i < players; i++) casino.sit(i, rules.id)
   casino.s.log = []
   casino.s.wallet = wallet
-  // 當作樓層都解鎖過，最低下注才會固定在 10
   casino.s.floor = 3
-  casino.s.minBet = 10
   const id: GameId = rules.id
   return {
     casino,

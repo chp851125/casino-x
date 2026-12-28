@@ -1,5 +1,5 @@
 import {chipPrice, ITEMS, itemInfo, type ItemId} from '../config/items'
-import {goalOf} from '../config/balance'
+import {FLOORS, goalOf} from '../config/balance'
 import type {Shared} from '../core/casino'
 import {fmt} from '../core/money'
 import {h} from './dom'
@@ -32,7 +32,7 @@ export function shopView(s: Shared, buy: (id: ItemId, pay: 'tickets' | 'chips') 
           h('p', {}, i.desc),
           h('footer', {},
             h('button', {type: 'button', disabled: full || s.tickets < i.tickets, onClick: () => buy(i.id, 'tickets')}, full ? '已達上限' : `${i.tickets} 票券`),
-            h('button', {type: 'button', disabled: full || s.wallet - price < s.minBet, onClick: () => buy(i.id, 'chips')}, full ? '—' : `${fmt(price)} 籌碼`)
+            h('button', {type: 'button', disabled: full || s.wallet - price < FLOORS[0].min, onClick: () => buy(i.id, 'chips')}, full ? '—' : `${fmt(price)} 籌碼`)
           ))
       })
     )

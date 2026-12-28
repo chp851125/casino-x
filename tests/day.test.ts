@@ -11,15 +11,15 @@ const toy = roundGame<string>({
   roll: () => '',
   pay: b => Number(b.key.slice(1))
 })
+const limit = () => ({min: 10, max: Infinity, chips: []})
 function open(mode: Mode = 'normal', players = 2) {
   let now = 0
-  const c = new Casino({games: {roulette: toy}, rng: seeded(1), clock: () => now})
+  const c = new Casino({games: {roulette: toy}, rng: seeded(1), clock: () => now, limit})
   for (let i = 0; i < players; i++) c.join(i, `玩家${i}`, `c${i}`)
   c.start(mode)
   // 固定目標，調整平衡數值時測試不用跟著改
   c.s.goal = 500
   c.s.wallet = 1000
-  c.s.minBet = 10
   return {
     c, s: c.s,
     bet: (slot: number, n: number, x = 0) => c.act(slot, 'roulette', {a: 'bet', k: `x${x}`, n}),
@@ -32,13 +32,13 @@ function open(mode: Mode = 'normal', players = 2) {
 }
 
 describe('一天的流程', () => {
-  it('開局籌碼 1,000、最低下注 10，選模式前不能下注', () => {
+  it('開局籌碼 1,000，選模式前不能下注', () => {
     const c = new Casino({games: {roulette: toy}})
     c.join(0, 'a', 'a')
     expect(c.s.phase).toBe('lobby')
     expect(c.act(0, 'roulette', {a: 'bet', k: 'x2', n: 10})).toBeTruthy()
     c.start('normal')
-    expect([c.s.wallet, c.s.minBet, c.s.day, c.s.goal]).toEqual([START_CHIPS, 10, 1, GOALS[0]])
+    expect([c.s.wallet, c.s.day, c.s.goal]).toEqual([START_CHIPS, 1, GOALS[0]])
   })
 
   it('一般模式 5 分鐘到自動收工，未結算的注先處理完', () => {
@@ -180,18 +180,39 @@ describe('一天的流程', () => {
     t.bet(0, 1000, FLOORS[1].unlock / 1000)
     t.wait(TIMING.betMs)
     t.wait(1000)
-    expect([t.s.wallet, t.s.floor, t.s.booked, t.s.minBet]).toEqual([FLOORS[1].unlock, 1, 2, 10])
+    expect([t.s.wallet, t.s.floor, t.s.booked]).toEqual([FLOORS[1].unlock, 1, 2])
     t.bet(0, FLOORS[1].unlock - 600)
     t.wait(TIMING.betMs)
     t.wait(1000)
     t.ready()
     expect([t.s.phase, t.s.floor]).toEqual(['night', 1])
     t.ready()
-    expect([t.s.day, t.s.floor, t.s.minBet]).toEqual([2, 2, 10])
+    expect([t.s.day, t.s.floor]).toEqual([2, 2])
     t.s.goal = 100
     t.ready()
     t.ready()
     expect([t.s.day, t.s.floor]).toEqual([3, 2])
+  })
+
+  it('每層樓的下注範圍不同：越往上越大，三樓沒有上限', () => {
+    for (let i = 1; i < 3; i++) {
+      expect(FLOORS[i].min).toBeGreaterThan(FLOORS[i - 1].min)
+      expect(FLOORS[i].max).toBeGreaterThan(FLOORS[i - 1].max)
+    }
+    for (const f of FLOORS) for (const n of f.chips) expect(n >= f.min && n <= f.max).toBe(true)
+    const ids = ['roulette', 'keno', 'baccarat'] as const
+    const c = new Casino({games: Object.fromEntries(ids.map(id => [id, {...toy, id}]))})
+    c.join(0, 'a', 'a')
+    c.start('endless')
+    c.s.wallet = 1e6
+    const bet = (id: string, n: number) => c.act(0, id, {a: 'bet', k: 'x2', n})
+    ids.forEach((id, i) => expect(bet(id, FLOORS[i].min - 1)).toContain('最低'))
+    expect(bet('roulette', 600)).toBeNull()
+    expect(bet('roulette', 401)).toContain('最多')
+    expect(bet('roulette', 400)).toBeNull()
+    expect(bet('keno', 10_001)).toContain('最多')
+    expect(bet('keno', 10_000)).toBeNull()
+    expect(bet('baccarat', c.s.wallet)).toBeNull()
   })
 
   it('無限模式不限時', () => {
@@ -201,19 +222,19 @@ describe('一天的流程', () => {
     expect(t.s.endsAt).toBeNull()
   })
 
-  it('錢包達門檻就解鎖樓層，開了不再關，最低下注不變', () => {
+  it('錢包達門檻就解鎖樓層，開了不再關', () => {
     const t = open()
     const need = FLOORS[1].unlock
     t.s.wallet = 500
     t.bet(0, 500, need / 500)
     t.wait(TIMING.betMs)
     t.wait(1000)
-    expect([t.s.wallet, t.s.floor, t.s.minBet]).toEqual([need, 2, 10])
+    expect([t.s.wallet, t.s.floor]).toEqual([need, 2])
     expect(t.bet(0, 9)).toContain('最低下注')
     t.bet(0, need - 8)
     t.wait(TIMING.betMs)
     t.wait(1000)
-    expect([t.s.wallet, t.s.floor, t.s.minBet]).toEqual([8, 2, 10])
+    expect([t.s.wallet, t.s.floor]).toEqual([8, 2])
     // 低於最低下注時只能全下
     expect(t.bet(0, 5)).toContain('只能全下')
     expect(t.bet(0, 8)).toBeNull()

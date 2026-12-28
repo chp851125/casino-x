@@ -1,10 +1,10 @@
-import {DAY_MS, FLOORS, goalOf, MIN_BET, NORMAL_DAYS, START_CHIPS, TICKETS, TIMING, WALLET_MAX} from '../config/balance'
+import {DAY_MS, FLOORS, goalOf, limitOf, type Limit, NORMAL_DAYS, START_CHIPS, TICKETS, TIMING, WALLET_MAX} from '../config/balance'
 import {BIG_WIN, CHALLENGES, CHALLENGES_PER_DAY, UNDERDOG, type ChallengeId} from '../config/challenges'
 import {gameInfo, type GameId} from '../config/games'
 import {chipPrice, FX, itemInfo, ITEMS, type ItemId} from '../config/items'
 import type {Ctx, GameRules} from '../games/types'
 import {applyItems, type Bag} from './items'
-import {fmt} from './money'
+import {fmt, range} from './money'
 import {cryptoRng, shuffle, type Rng} from './rng'
 import {Meter, type PlayerStats} from './stats'
 
@@ -81,7 +81,6 @@ export interface Shared {
   owed: number
   report: Report | null
   wallet: number
-  minBet: number
   players: PlayerInfo[]
   /** 座位已經讓給別人的前隊友，最後統計時一起列出 */
   past: PlayerInfo[]
@@ -108,6 +107,8 @@ export interface CasinoOptions {
   games: Partial<Record<GameId, GameRules>>
   rng?: Rng
   clock?: () => number
+  /** 每桌的下注範圍，預設照樓層；測試可以換掉 */
+  limit?: (id: GameId) => Limit
 }
 
 const LOG_MAX = 40
@@ -146,7 +147,6 @@ export class Casino {
     owed: 0,
     report: null,
     wallet: START_CHIPS,
-    minBet: MIN_BET,
     players: [],
     past: [],
     seats: Array(6).fill(null),
@@ -224,9 +224,13 @@ export class Casino {
     if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) return '下注金額不正確'
     if (s.wallet <= 0) return '共用錢包已經空了'
     if (amount > s.wallet) return `錢包只剩 ${fmt(s.wallet)}`
-    if (!follow && amount < s.minBet && amount !== s.wallet) return s.wallet < s.minBet ? `錢包低於最低下注，只能全下 ${fmt(s.wallet)}` : `最低下注是 ${fmt(s.minBet)}`
-    s.wallet -= amount
     const open = t.open.get(slot)
+    if (!follow) {
+      const {min, max} = this.limit(id)
+      if (amount < min && amount !== s.wallet) return s.wallet < min ? `錢包低於這桌的最低下注，只能全下 ${fmt(s.wallet)}` : `這桌最低下注是 ${fmt(min)}`
+      if ((open?.stake ?? 0) + amount > max) return `這桌每人最多押 ${fmt(max)}，想押更大請往樓上走`
+    }
+    s.wallet -= amount
     if (open) {
       open.stake += amount
       open.entry.stake = open.stake
@@ -237,6 +241,10 @@ export class Casino {
     }
     this.dirty.add('shared')
     return null
+  }
+
+  private limit(id: GameId): Limit {
+    return this.opt.limit?.(id) ?? limitOf(gameInfo(id).floor)
   }
 
   private refund(t: Table, slot: number, amount: number) {
@@ -365,7 +373,7 @@ export class Casino {
     } else {
       const price = chipPrice(item, goalOf(s.day + 1))
       if (s.wallet < price) return '籌碼不夠'
-      if (s.wallet - price < s.minBet) return `錢包至少要留 ${fmt(s.minBet)}，不然明天沒辦法下注`
+      if (s.wallet - price < FLOORS[0].min) return `錢包至少要留 ${fmt(FLOORS[0].min)}，不然明天沒辦法下注`
       s.wallet -= price
     }
     s.bag[item.id] = (s.bag[item.id] ?? 0) + item.uses
@@ -430,7 +438,7 @@ export class Casino {
     for (const f of FLOORS)
       if (f.floor > s.floor && f.floor <= s.booked) {
         s.floor = f.floor
-        this.log({slot: -1, text: `${f.floor}F 開放！`})
+        this.log({slot: -1, text: `${f.floor}F 開放！每注 ${range(f)}`})
       }
   }
 
@@ -505,7 +513,7 @@ export class Casino {
   start(mode: unknown): string | null {
     const {s} = this
     if (s.phase === 'day' || s.phase === 'night') return '這一局還沒結束'
-    Object.assign(s, {mode: mode === 'endless' ? 'endless' : 'normal', day: 0, wallet: START_CHIPS, floor: 1, booked: 1, minBet: MIN_BET, tickets: 0, bag: {}, owed: 0, log: [], past: [], report: null})
+    Object.assign(s, {mode: mode === 'endless' ? 'endless' : 'normal', day: 0, wallet: START_CHIPS, floor: 1, booked: 1, tickets: 0, bag: {}, owed: 0, log: [], past: [], report: null})
     this.meters.clear()
     s.players = s.players.filter(p => p.on).map(p => ({...p, total: newTally()}))
     this.nextDay()

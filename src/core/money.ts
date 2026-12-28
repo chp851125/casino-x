@@ -1,3 +1,5 @@
+/** 下注範圍，例如「50～10,000」。 */
+export const range = (l: {min: number; max: number}) => (l.max === Infinity ? `${fmt(l.min)} 起，沒有上限` : `${fmt(l.min)}～${fmt(l.max)}`)
 export const fmt = (n: number) => (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US')
 /** 帶正負號 */
 export const signed = (n: number) => (n > 0 ? '+' : '') + fmt(n)

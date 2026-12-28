@@ -1,5 +1,5 @@
 /** 訊息格式有不相容的改動時加一，避免新舊版本混在同一房。 */
-export const PROTOCOL = 5
+export const PROTOCOL = 6
 
 export interface RosterEntry {
   slot: number
