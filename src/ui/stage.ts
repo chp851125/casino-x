@@ -107,9 +107,9 @@ export function roundBar(u: Stage, v: RoundState, {go = '開獎', idle = '選好
   const total = mine.reduce((a, b) => a + b.amt, 0)
   const left = v.until === null ? 0 : Math.max(0, Math.ceil((v.until - u.now) / 1000))
   const betting = v.phase === 'bet'
-  const text = !betting ? busy : v.until === null ? idle : `${left} 秒後${go}`
+  const text = v.phase === 'play' ? `還有 ${left} 秒決定` : !betting ? busy : v.until === null ? idle : `${left} 秒後${go}`
   p.text(text, 34, y + 18, 16, betting && left && left <= 5 ? '#ffb08a' : G.text, 'left')
-  if (betting && v.until !== null) once(u, 'count', left, () => left <= 5 && left > 0 && u.sfx('tick'))
+  if (v.phase !== 'reveal' && v.until !== null) once(u, 'count', left, () => left <= 5 && left > 0 && u.sfx('tick'))
   if (total) p.text(`我押 ${fmt(total)}`, 330, y + 18, 16, G.goldHi, 'left')
   const ready = v.ready.includes(u.me)
   const last = v.last[u.me]
