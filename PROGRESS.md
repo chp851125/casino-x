@@ -26,7 +26,7 @@
   - [x] bingo 賓果
   - [x] pachinko 柏青哥
 - [ ] 9. 3F
-  - [ ] baccarat 百家樂
+  - [x] baccarat 百家樂
   - [ ] craps 花旗骰
   - [ ] video-poker 撲克機
   - [ ] niuniu 妞妞
