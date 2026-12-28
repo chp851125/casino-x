@@ -29,7 +29,7 @@
   - [x] baccarat 百家樂
   - [ ] craps 花旗骰
   - [ ] video-poker 撲克機
-  - [ ] niuniu 妞妞
+  - [x] niuniu 妞妞
   - [ ] crash 爆點
   - [ ] mines 踩地雷
   - [ ] tower 爬塔
