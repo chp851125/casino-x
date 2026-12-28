@@ -1,0 +1,254 @@
+import {G, NUM, SANS, SERIF} from './theme'
+
+export type Ctx2D = CanvasRenderingContext2D
+export const TAU = Math.PI * 2
+
+const rgb = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16)
+  return [n >> 16, (n >> 8) & 255, n & 255]
+}
+/** 兩色混合，k 為第二色的比例。 */
+export const mix = (a: string, b: string, k: number) => {
+  const y = rgb(b)
+  return '#' + rgb(a).map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('')
+}
+
+export interface CardFace {
+  /** 1–13 */
+  r: number
+  /** 0 黑桃、1 紅心、2 方塊、3 梅花 */
+  s: number
+}
+export const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
+export const SUITS = ['♠', '♥', '♦', '♣']
+
+/** 共用畫筆：左上受光的漸層，加上同色系深色細描邊。 */
+export class Pen {
+  constructor(readonly c: Ctx2D) {
+    c.lineJoin = c.lineCap = 'round'
+  }
+
+  fill(f: string, x: number, y: number, w: number, h: number, line = 1.6) {
+    const {c} = this
+    const solid = f[0] === '#' && f.length === 7
+    if (solid && w * h > 90) {
+      const g = c.createLinearGradient(x, y, x + w * 0.35, y + h)
+      g.addColorStop(0, mix(f, '#ffffff', 0.2))
+      g.addColorStop(0.5, f)
+      g.addColorStop(1, mix(f, '#0a0820', 0.24))
+      c.fillStyle = g
+    } else c.fillStyle = f
+    c.fill()
+    if (line) {
+      c.strokeStyle = solid ? mix(f, G.ink, 0.65) : G.ink
+      c.lineWidth = line
+      c.stroke()
+    }
+  }
+
+  rr(x: number, y: number, w: number, h: number, r: number | number[], f: string, line?: number) {
+    this.c.beginPath()
+    this.c.roundRect(x, y, w, h, r)
+    this.fill(f, x, y, w, h, line)
+  }
+
+  el(x: number, y: number, a: number, b: number, f: string, line?: number) {
+    this.c.beginPath()
+    this.c.ellipse(x, y, Math.max(0, a), Math.max(0, b), 0, 0, TAU)
+    this.fill(f, x - a, y - b, a * 2, b * 2, line)
+  }
+
+  poly(pts: number[], f: string, line?: number) {
+    const {c} = this
+    c.beginPath()
+    for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1])
+    c.closePath()
+    const xs = pts.filter((_, i) => !(i % 2))
+    const ys = pts.filter((_, i) => i % 2)
+    const x = Math.min(...xs)
+    const y = Math.min(...ys)
+    this.fill(f, x, y, Math.max(...xs) - x, Math.max(...ys) - y, line)
+  }
+
+  line(pts: number[], color: string, width = 2) {
+    const {c} = this
+    c.beginPath()
+    for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1])
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.stroke()
+  }
+
+  box(x: number, y: number, w: number, h: number, r: number, color: string, width = 2) {
+    const {c} = this
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.stroke()
+  }
+
+  ring(x: number, y: number, a: number, b: number, color: string, width = 2) {
+    const {c} = this
+    c.beginPath()
+    c.ellipse(x, y, a, b, 0, 0, TAU)
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.stroke()
+  }
+
+  text(s: string | number, x: number, y: number, size: number, color: string = G.text, align: CanvasTextAlign = 'center', font = SANS, max?: number) {
+    const {c} = this
+    c.font = `bold ${size}px ${font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.fillStyle = color
+    c.fillText(String(s), x, y, max)
+  }
+  title(s: string, x: number, y: number, size: number, color: string = G.goldHi, align: CanvasTextAlign = 'center') {
+    this.text(s, x, y, size, color, align, SERIF)
+  }
+  num(s: string | number, x: number, y: number, size: number, color: string = G.goldHi, align: CanvasTextAlign = 'center') {
+    this.text(s, x, y, size, color, align, NUM)
+  }
+  /** 有深色外框的字，壓在任何底色上都看得清楚。 */
+  bold(s: string, x: number, y: number, size: number, color: string, width = 4, align: CanvasTextAlign = 'center', font = SANS) {
+    const {c} = this
+    c.font = `bold ${size}px ${font}`
+    c.textAlign = align
+    c.textBaseline = 'middle'
+    c.lineWidth = width
+    c.strokeStyle = '#1a0f14'
+    c.strokeText(s, x, y)
+    c.fillStyle = color
+    c.fillText(s, x, y)
+  }
+
+  glow(x: number, y: number, r: number, color: string, alpha: number, sy = 1) {
+    const {c} = this
+    c.save()
+    c.translate(x, y)
+    c.scale(1, sy)
+    c.globalAlpha *= alpha
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, r)
+    g.addColorStop(0, color)
+    g.addColorStop(1, color + '00')
+    c.fillStyle = g
+    c.fillRect(-r, -r, r * 2, r * 2)
+    c.restore()
+  }
+
+  shadow(x: number, y: number, a: number, b: number, alpha = 0.55) {
+    const {c} = this
+    c.save()
+    c.translate(x, y)
+    c.scale(1, b / a)
+    const g = c.createRadialGradient(0, 0, a * 0.5, 0, 0, a * 1.12)
+    g.addColorStop(0, `rgba(10,5,25,${alpha})`)
+    g.addColorStop(1, 'rgba(10,5,25,0)')
+    c.fillStyle = g
+    c.beginPath()
+    c.arc(0, 0, a * 1.12, 0, TAU)
+    c.fill()
+    c.restore()
+  }
+
+  at(x: number, y: number, draw: () => void, rot = 0, sx = 1, sy = sx) {
+    const {c} = this
+    c.save()
+    c.translate(x, y)
+    if (rot) c.rotate(rot)
+    c.scale(sx, sy)
+    draw()
+    c.restore()
+  }
+  alpha(a: number, draw: () => void) {
+    this.c.save()
+    this.c.globalAlpha *= a
+    draw()
+    this.c.restore()
+  }
+  /** 把繪圖限制在圓角矩形內。 */
+  clip(x: number, y: number, w: number, h: number, r: number, draw: () => void) {
+    this.c.save()
+    this.c.beginPath()
+    this.c.roundRect(x, y, w, h, r)
+    this.c.clip()
+    draw()
+    this.c.restore()
+  }
+
+  /** 斜看的一疊籌碼。 */
+  chip(x: number, y: number, color: string, n = 1, s = 1) {
+    for (let i = 0; i < n; i++) {
+      const yy = y - i * 4 * s
+      this.el(x, yy + 2.4 * s, 9 * s, 6 * s, mix(color, '#000000', 0.35), 0)
+      this.el(x, yy, 9 * s, 6 * s, color, 1)
+      this.c.save()
+      this.c.setLineDash([4 * s, 4.5 * s])
+      this.ring(x, yy, 7.6 * s, 4.9 * s, '#ffffff', 1.8 * s)
+      this.c.restore()
+      this.el(x, yy, 4 * s, 2.5 * s, mix(color, '#ffffff', 0.3), 0)
+    }
+  }
+
+  /** 正面的籌碼，中間寫金額。 */
+  coin(x: number, y: number, r: number, color: string, label = '') {
+    this.el(x, y + r * 0.13, r, r, mix(color, '#000000', 0.45), 0)
+    this.el(x, y, r, r, color, 1.2)
+    this.c.save()
+    this.c.setLineDash([r * 0.39, r * 0.407])
+    this.ring(x, y, r * 0.83, r * 0.83, '#ffffff', r * 0.2)
+    this.c.restore()
+    this.el(x, y, r * 0.64, r * 0.64, mix(color, '#ffffff', 0.16), 0)
+    if (label) this.text(label, x, y + 1, Math.min(r * 0.62, (r * 2) / label.length), '#ffffff', 'center', NUM)
+  }
+
+  /** 中心點在 (x, y) 的撲克牌；沒給牌面就畫牌背。flip 0–1 為翻牌進度。 */
+  card(x: number, y: number, f: CardFace | null | undefined, s = 1, flip = 1) {
+    const open = flip >= 0.5
+    this.at(x, y, () => {
+      this.c.save()
+      this.c.shadowColor = 'rgba(0,0,0,.35)'
+      this.c.shadowBlur = 5
+      this.c.shadowOffsetY = 2
+      this.rr(-22, -31, 44, 62, 5, f && open ? '#fffdf6' : '#8c1f2c', 1)
+      this.c.restore()
+      if (!f || !open) {
+        this.box(-18, -27, 36, 54, 3, G.gold, 1.4)
+        for (let i = -2; i <= 2; i++) for (let j = -3; j <= 3; j++) if ((i + j) % 2 === 0) this.poly([i * 7, j * 7 - 4, i * 7 + 4, j * 7, i * 7, j * 7 + 4, i * 7 - 4, j * 7], '#d9a94a88', 0)
+        return
+      }
+      const col = f.s === 1 || f.s === 2 ? '#c8283a' : '#22202a'
+      this.text(RANKS[f.r], -13, -20, 16, col, 'center', NUM, 17)
+      this.text(SUITS[f.s], -13, -6, 12, col)
+      if (f.r > 10) {
+        this.rr(-4, -17, 21, 40, 3, f.s === 1 || f.s === 2 ? '#f6d9c8' : '#d8dcea', 0.8)
+        this.text(['♞', '♛', '♚'][f.r - 11], 6.5, 3, 25, col)
+      } else this.text(SUITS[f.s], 5, 8, 30, col)
+    }, 0, s * Math.max(0.04, Math.abs(flip * 2 - 1)), s)
+  }
+
+  /** 骰子，點數 1–6。 */
+  die(x: number, y: number, n: number, size = 40, rot = 0, body = '#fffaf0') {
+    this.at(x, y, () => {
+      this.rr(-20, -20, 40, 40, 8, body, 1.4)
+      const d = 10
+      const spots: Record<number, number[][]> = {
+        1: [[0, 0]], 2: [[-d, -d], [d, d]], 3: [[-d, -d], [0, 0], [d, d]], 4: [[-d, -d], [d, -d], [-d, d], [d, d]],
+        5: [[-d, -d], [d, -d], [0, 0], [-d, d], [d, d]], 6: [[-d, -d], [d, -d], [-d, 0], [d, 0], [-d, d], [d, d]]
+      }
+      const ink = body === '#fffaf0' ? (n === 1 || n === 4 ? G.red : G.black) : '#ffffff'
+      for (const [a, b] of spots[n] ?? []) this.el(a, b, n === 1 ? 6 : 3.7, n === 1 ? 6 : 3.7, ink, 0)
+    }, rot, size / 40)
+  }
+
+  /** 黃銅名牌。 */
+  plaque(s: string, x: number, y: number, size = 15) {
+    this.c.font = `bold ${size}px ${SERIF}`
+    const w = this.c.measureText(s).width + size * 1.6
+    this.rr(x - w / 2, y - size * 0.85, w, size * 1.7, 5, G.gold, 1.6)
+    this.rr(x - w / 2 + 3, y - size * 0.85 + 3, w - 6, size * 1.7 - 6, 3, '#5a1018', 0.8)
+    this.title(s, x, y + 1, size)
+  }
+}
