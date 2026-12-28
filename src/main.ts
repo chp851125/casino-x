@@ -9,6 +9,7 @@ import {WorldScene} from './render/worldScene'
 import {G, PLAYER_NAMES} from './render/theme'
 import {EMOTE_MS, emoteBubble, EMOTES} from './render/emotes'
 import {sound} from './audio/sound'
+import {Confirm} from './ui/confirm'
 import {h} from './ui/dom'
 import {UIS} from './ui/games'
 import {clockText, Hud} from './ui/hud'
@@ -22,11 +23,13 @@ const prompt = h('div', {id: 'prompt', class: 'card', hidden: true})
 const toasts = h('div', {id: 'toasts', role: 'status'})
 const world = new WorldScene(canvas)
 const panel = new Panel()
+const asking = new Confirm()
 const overlay = new Overlay({onStart: mode => client?.start(mode), onReady: () => client?.ready(), onBuy: (id, pay) => {
   sound.play('coin')
   client?.buy(id, pay)
 }})
 let client: Client | null = null
+let hosting = false
 let hud: Hud | null = null
 /** 看過的最後一筆輸贏，用來決定哪些要冒浮字 */
 let seenLog = -1
@@ -64,7 +67,9 @@ const menu = new Menu({
       if (entered) return
       entered = true
       menu.hide()
-      hud = new Hud(config.roomId, {onEnd: () => client?.ready(), onUse: id => client?.use(id), onLeave: () => confirmLeave(isHost), onEmote: sendEmote})
+      // 多墊一筆瀏覽紀錄，按上一頁時才攔得到
+      if (!history.state?.cx) history.pushState({cx: 1}, '')
+      hud = new Hud(config.roomId, {onEnd: () => client?.ready(), onUse: id => client?.use(id), onLeave: () => confirmLeave('menu'), onEmote: sendEmote})
       hud.root.hidden = false
       app.append(hud.root)
       world.reset()
@@ -122,6 +127,7 @@ const menu = new Menu({
       onStranger: () => toast('有人用錯的密碼想加入，請他確認密碼')
     })
     client = c
+    hosting = isHost
     if (isHost) enter()
     if (isHost) queueMicrotask(() => c.sit(null))
   }
@@ -149,11 +155,25 @@ function sendEmote(i: number) {
   showEmote(client.slot, i)
 }
 
-function confirmLeave(isHost: boolean) {
-  if (window.confirm(isHost ? '你是房主，離開後房間會關閉，這局也會結束。確定離開嗎？' : '確定要離開房間嗎？')) client?.leave()
+const inRoom = () => !!client && menu.root.hidden
+
+/** 離開前先問；menu 回首頁、reload 重新整理、back 回上一個網站。 */
+function confirmLeave(to: 'menu' | 'reload' | 'back') {
+  const reload = to === 'reload'
+  asking.ask({
+    title: reload ? '要重新整理嗎？' : '要離開房間嗎？',
+    body: hosting ? '你是房主，離開後房間會關閉，所有人的這一局都會結束，而且沒有存檔。' : reload ? '重新整理會先離開房間，要再輸入一次密碼才能回來。' : '離開後，已經下的注會照常開獎，隊友可以繼續玩。',
+    ok: reload ? '重新整理' : '離開',
+    no: '留下來'
+  }, () => {
+    client?.leave()
+    if (reload) location.reload()
+    else if (history.state?.cx) history.go(to === 'back' ? -2 : -1)
+  })
 }
 
 function close(message: string) {
+  asking.close()
   panel.close()
   client = null
   hud?.root.remove()
@@ -174,7 +194,7 @@ function lobbyView() {
   ;[[850, 660], [420, 650], [1710, 660], [1560, 400], [1010, 420]].forEach(([x, y], i) => world.put(i + 1, '', x, floorTop(1) + y))
 }
 
-app.append(canvas, prompt, panel.root, overlay.root, menu.root, toasts)
+app.append(canvas, prompt, panel.root, overlay.root, menu.root, toasts, asking.root)
 world.built = id => !!UIS[id]
 world.onOpen = id => {
   if (!panel.open(id)) toast(`${gameInfo(id).name}還在施工，先去別桌看看吧`)
@@ -187,6 +207,13 @@ panel.onAct = (g, a) => client?.act(g, a)
 lobbyView()
 
 window.addEventListener('keydown', e => {
+  // 重新整理的快速鍵改跳自己的視窗
+  if (inRoom() && (e.code === 'F5' || ((e.ctrlKey || e.metaKey) && e.code === 'KeyR'))) {
+    e.preventDefault()
+    if (!asking.isOpen) confirmLeave('reload')
+    return
+  }
+  if (asking.isOpen) return
   if (e.target instanceof HTMLInputElement || !client || !menu.root.hidden) return
   if (e.code === 'Escape') panel.close()
   else if (/^(Digit|Numpad)[1-8]$/.test(e.code) && !e.repeat) sendEmote(Number(e.code.at(-1)) - 1)
@@ -197,15 +224,21 @@ window.addEventListener('keydown', e => {
 })
 // 不存檔：關掉或重新整理就等於離開，房主要讓其他人立刻知道
 window.addEventListener('pagehide', () => client?.leave())
-window.addEventListener('beforeunload', e => client && !panel.root.hidden && e.preventDefault())
+// 關分頁、按瀏覽器的重新整理鈕時，瀏覽器只准用它自己的提示，網頁無法換成別的視窗
+window.addEventListener('beforeunload', e => inRoom() && e.preventDefault())
+window.addEventListener('popstate', () => {
+  if (!inRoom()) return
+  history.pushState({cx: 1}, '')
+  confirmLeave('back')
+})
 
 let last = performance.now()
 function frame(now: number) {
   requestAnimationFrame(frame)
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
-  const playing = !!client && menu.root.hidden
-  world.active = playing && !panel.game && client?.shared?.phase === 'day'
+  const playing = inRoom()
+  world.active = playing && !asking.isOpen && !panel.game && client?.shared?.phase === 'day'
   world.update(dt)
   const me = world.mine
   if (playing && me && now - sentAt > 100 && (me.x !== sent.x || me.y !== sent.y)) {
