@@ -12,6 +12,8 @@ export const PLAYER_R = 15
 export const SPEED = 290
 /** 腳的位置離桌子多近可以開始玩 */
 const REACH = 62
+/** 離上鎖的門多近會看到開放條件 */
+const GATE_REACH = 150
 
 export interface Rect {
   x: number
@@ -77,6 +79,15 @@ const hits = (r: Rect, x: number, y: number) =>
 
 /** 通往上一層的門；還沒解鎖就擋住。 */
 export const gateRect = (toFloor: number): Rect => ({x: STAIR.x, y: floorTop(toFloor - 1) + WALL_H - 40, w: STAIR.w, h: 20})
+
+/** 站在還沒開放的樓梯門前時，是哪一層的門。 */
+export function nearGate(x: number, y: number, unlocked: number): 2 | 3 | null {
+  for (const f of [2, 3] as const) {
+    const g = gateRect(f)
+    if (unlocked < f && Math.hypot(Math.max(g.x - x, 0, x - g.x - g.w), y - g.y - g.h) < GATE_REACH) return f
+  }
+  return null
+}
 
 export function blocked(x: number, y: number, unlocked: number): boolean {
   if (x < PLAYER_R || x > WORLD.w - PLAYER_R || y < WALL_H + 8 || y > WORLD.h - 14) return true

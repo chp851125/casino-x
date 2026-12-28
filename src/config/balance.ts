@@ -1,31 +1,24 @@
 /** 遊戲節奏與經濟的數值都放在這裡。 */
-/** 起始籌碼：基本額加上每人一份。 */
-export const START = {base: 1_000, each: 1_000}
-export const startChips = (crew: number) => START.base + START.each * Math.max(1, crew)
-/** 人數倍率：1 人是 1，樓層門檻跟起始籌碼等比例放大。 */
-export const crewScale = (crew: number) => startChips(crew) / startChips(1)
+/** 起始籌碼，不隨人數變動。達標扣款後不足這個數，也會補到這裡，隔天才有本錢。 */
+export const START_CHIPS = 1_000
 
-/** 樓層門檻（1 人時）與最低下注；最低下注以已解鎖的最高樓層為準。 */
+/** 樓層門檻與最低下注；最低下注以已開放的最高樓層為準。 */
 export const FLOORS = [
   {floor: 1, unlock: 0, min: 50},
-  {floor: 2, unlock: 6_000, min: 250},
+  {floor: 2, unlock: 5_000, min: 250},
   {floor: 3, unlock: 25_000, min: 1_000}
 ] as const
 
-/** 1 人時每天要還的目標金額；無限模式超過 12 天後，每天再乘上 GOAL_GROWTH。 */
-export const GOALS = [350, 550, 800, 1_200, 1_800, 2_700, 4_000, 6_000, 8_500, 12_000, 17_000, 24_000]
-/** 每多一人，目標增加幾成。人多下注次數也多，莊家優勢吃得更重，所以比籌碼的倍率低。 */
-export const GOAL_CREW = {each: 0.35}
+/** 每天要還的目標金額，一律高於起始籌碼，不賭就還不出來；無限模式超過 12 天後，每天再乘上 GOAL_GROWTH。 */
+export const GOALS = [1_200, 1_300, 1_500, 1_700, 2_000, 2_400, 2_900, 3_500, 4_300, 5_300, 6_500, 8_000]
 export const GOAL_GROWTH = 1.5
 export const NORMAL_DAYS = GOALS.length
 /** 一般模式每天的時間 */
 export const DAY_MS = 5 * 60_000
 
-export function goalOf(day: number, crew = 1): number {
-  const base = day <= GOALS.length ? GOALS[day - 1] : GOALS[GOALS.length - 1] * GOAL_GROWTH ** (day - GOALS.length)
-  const n = base * (1 + GOAL_CREW.each * (Math.max(1, crew) - 1))
-  const step = n < 1_000 ? 10 : n < 10_000 ? 100 : 1_000
-  return Math.min(1e15, Math.round(n / step) * step)
+export function goalOf(day: number): number {
+  if (day <= GOALS.length) return GOALS[day - 1]
+  return Math.min(1e15, Math.ceil((GOALS[GOALS.length - 1] * GOAL_GROWTH ** (day - GOALS.length)) / 1000) * 1000)
 }
 
 /** 票券：達標固定給 base 張；錢包達到目標的 rich 倍以上再多一張。 */

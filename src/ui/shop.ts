@@ -1,6 +1,6 @@
 import {chipPrice, ITEMS, itemInfo, type ItemId} from '../config/items'
 import {goalOf} from '../config/balance'
-import {crewOf, type Shared} from '../core/casino'
+import type {Shared} from '../core/casino'
 import {fmt} from '../core/money'
 import {h} from './dom'
 
@@ -11,7 +11,7 @@ export const itemIcon = (id: ItemId) => h('i', {class: 'item-icon', style: `--c:
 
 /** 商店：每個道具都標出兩種價格與目前持有次數。 */
 export function shopView(s: Shared, buy: (id: ItemId, pay: 'tickets' | 'chips') => void): HTMLElement {
-  const next = goalOf(s.day + 1, crewOf(s)) + s.owed
+  const next = goalOf(s.day + 1) + s.owed
   return h(
     'div',
     {class: 'shop'},
@@ -25,7 +25,7 @@ export function shopView(s: Shared, buy: (id: ItemId, pay: 'tickets' | 'chips') 
       ...ITEMS.filter(i => !i.timed || s.mode === 'normal').map(i => {
         const have = s.bag[i.id] ?? 0
         const full = have + i.uses > i.max
-        const price = chipPrice(i, goalOf(s.day + 1, crewOf(s)))
+        const price = chipPrice(i, goalOf(s.day + 1))
         return h('article', {class: have ? 'owned' : ''},
           itemIcon(i.id),
           h('div', {}, h('b', {}, i.name), h('small', {}, have ? `持有 ${have} 次` : KIND[i.kind])),
