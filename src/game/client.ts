@@ -1,4 +1,5 @@
 import type {GameId} from '../config/games'
+import type {ItemId} from '../config/items'
 import {Casino, type Mode, type Shared} from '../core/casino'
 import {RULES} from '../games/registry'
 import type {RosterEntry} from '../net/protocol'
@@ -11,6 +12,8 @@ type Ask =
   | {t: 'a'; g: GameId; a: object}
   | {t: 'sit'; g: GameId | null}
   | {t: 'ready'}
+  | {t: 'buy'; id: ItemId; pay: 'tickets' | 'chips'}
+  | {t: 'use'; id: ItemId}
   | {t: 'start'; mode: Mode}
 
 export interface ClientEvents {
@@ -81,6 +84,12 @@ export class Client {
   ready() {
     this.ask({t: 'ready'})
   }
+  buy(id: ItemId, pay: 'tickets' | 'chips') {
+    this.ask({t: 'buy', id, pay})
+  }
+  use(id: ItemId) {
+    this.ask({t: 'use', id})
+  }
   start(mode: Mode) {
     this.ask({t: 'start', mode})
   }
@@ -109,6 +118,10 @@ export class Client {
         return null
       case 'ready':
         return c.toggleReady(slot)
+      case 'buy':
+        return c.buy(slot, m.id, m.pay)
+      case 'use':
+        return c.use(slot, m.id)
       case 'start':
         return slot === 0 ? c.start(m.mode) : '只有房主能開始'
     }

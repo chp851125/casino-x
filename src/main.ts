@@ -21,7 +21,10 @@ const prompt = h('div', {id: 'prompt', class: 'card', hidden: true})
 const toasts = h('div', {id: 'toasts', role: 'status'})
 const world = new WorldScene(canvas)
 const panel = new Panel()
-const overlay = new Overlay({onStart: mode => client?.start(mode), onReady: () => client?.ready()})
+const overlay = new Overlay({onStart: mode => client?.start(mode), onReady: () => client?.ready(), onBuy: (id, pay) => {
+  sound.play('coin')
+  client?.buy(id, pay)
+}})
 let client: Client | null = null
 let hud: Hud | null = null
 /** 看過的最後一筆輸贏，用來決定哪些要冒浮字 */
@@ -60,7 +63,7 @@ const menu = new Menu({
       if (entered) return
       entered = true
       menu.hide()
-      hud = new Hud(config.roomId, {onEnd: () => client?.ready(), onLeave: () => confirmLeave(isHost)})
+      hud = new Hud(config.roomId, {onEnd: () => client?.ready(), onUse: id => client?.use(id), onLeave: () => confirmLeave(isHost)})
       hud.root.hidden = false
       app.append(hud.root)
       world.reset()
@@ -156,6 +159,7 @@ world.onOpen = id => {
 world.onFar = () => toast('走近一點才能玩')
 panel.onOpen = id => client?.sit(id)
 panel.onClose = () => client?.sit(null)
+panel.onUse = id => client?.use(id)
 panel.onAct = (g, a) => client?.act(g, a)
 lobbyView()
 
@@ -189,7 +193,7 @@ function frame(now: number) {
   if (s) hud?.tick(s, client!.now)
   if (panel.game && s)
     panel.draw({
-      now: client!.now, me: client!.slot, wallet: s.wallet, minBet: s.minBet, view: client!.tables.get(panel.game), log: s.log, name: nameOf,
+      now: client!.now, me: client!.slot, wallet: s.wallet, minBet: s.minBet, shared: s, view: client!.tables.get(panel.game), log: s.log, name: nameOf,
       seated: s.players.filter(p => p.on && s.seats[p.slot] === panel.game).map(p => p.slot),
       status: `錢包 ${fmt(s.wallet)}　今天要還 ${fmt(s.goal)}　最低下注 ${fmt(s.minBet)}　${clockText(s, client!.now)}`
     })

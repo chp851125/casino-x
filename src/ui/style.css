@@ -60,7 +60,7 @@ small { font-size: 12px; color: #cdb48a; }
 .purse .info { display: grid; font-size: 13px; font-weight: bold; line-height: 1.45; border-left: 1px solid #8a6232; padding-left: 12px; }
 .coin-icon { width: 38px; height: 38px; border-radius: 50%; border: 5px dashed #fff; background: #e0a020; box-shadow: 0 0 0 2px #7a4a10, inset 0 0 0 6px #f0c050; }
 .corner { position: absolute; right: 14px; top: 14px; display: flex; gap: 8px; }
-.players { position: absolute; right: 14px; top: 60px; display: grid; gap: 5px; width: 168px; }
+.players { display: grid; gap: 5px; }
 .players div { padding: 3px 11px; border-width: 1.5px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .players b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .players small { white-space: nowrap; }
 .players .off { opacity: .55; }
@@ -105,3 +105,20 @@ small { font-size: 12px; color: #cdb48a; }
 .foot { text-align: center; margin-top: 10px; } .foot .big { font-size: 19px; padding: 11px 32px; }
 .foot table { margin: 10px auto; border-collapse: collapse; } .foot th, .foot td { padding: 3px 16px; text-align: right; } .foot th:first-child, .foot td:first-child { text-align: left; font-weight: bold; }
 @media (prefers-reduced-motion: reduce) { .report > *, #overlay.dark { animation-duration: .01s; } }
+
+.side { position: absolute; right: 14px; top: 60px; width: 236px; display: grid; gap: 8px; }
+.quests { padding: 7px 12px 9px; font-size: 13px; border-width: 1.5px; }
+.quests h3 { font-size: 14px; display: flex; justify-content: space-between; align-items: baseline; } .quests h3 small { color: var(--gold2); font: bold 13px sans-serif; }
+.quests div { display: flex; justify-content: space-between; gap: 8px; } .quests b { white-space: nowrap; }
+.bag { position: absolute; right: 14px; bottom: 14px; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 6px; max-width: 46vw; }
+.bag > *, .tools button { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: bold; padding: 4px 10px 4px 5px !important; border-width: 1.5px; pointer-events: auto; }
+.tools { display: flex; gap: 6px; margin-left: auto; }
+.item-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font: bold 14px var(--serif); font-style: normal; color: #fff6d8; background: var(--c); border: 2px solid var(--gold); flex: none; }
+#overlay .night { width: min(1180px, 100%); }
+.shop header { display: flex; align-items: baseline; gap: 26px; margin-bottom: 10px; } .shop header h2 { font-size: 28px; margin-right: auto; } .shop strong { font: bold 20px var(--num); color: #f2c76a; }
+.shop .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 8px; }
+.shop article { background: var(--ui); border: 1.5px solid #6d4a28; border-radius: 10px; padding: 8px 10px; display: grid; grid-template-columns: 34px 1fr; gap: 3px 9px; align-items: center; }
+.shop article.owned { border-color: var(--gold2); } .shop article b { display: block; font-size: 15px; line-height: 1.2; }
+.shop article .item-icon { width: 34px; height: 34px; font-size: 18px; }
+.shop p { grid-column: 1 / -1; margin: 2px 0; font-size: 13px; line-height: 1.4; min-height: 2.8em; } .shop footer { grid-column: 1 / -1; display: flex; gap: 6px; align-self: end; }
+.shop footer button { flex: 1; font-size: 13px; padding: 4px 4px; }

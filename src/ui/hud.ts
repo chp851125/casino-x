@@ -4,10 +4,14 @@ import {sound} from '../audio/sound'
 import type {Shared} from '../core/casino'
 import {fmt, signed} from '../core/money'
 import {PLAYER_COLORS} from '../render/theme'
+import {CHALLENGES} from '../config/challenges'
+import type {ItemId} from '../config/items'
 import {h} from './dom'
+import {bagView} from './shop'
 
 export interface HudActions {
   onEnd(): void
+  onUse(id: ItemId): void
   onLeave(): void
 }
 
@@ -27,12 +31,14 @@ export class Hud {
   private end = h('button', {type: 'button', class: 'end'})
   private players = h('div', {class: 'players'})
   private feed = h('ol', {class: 'feed'})
+  private quests = h('div', {class: 'card quests'})
+  private bag = h('div', {class: 'bag'})
   private mute = h('button', {type: 'button', onClick: () => {
     sound.toggle()
     this.paintMute()
   }})
 
-  constructor(roomId: string, actions: HudActions) {
+  constructor(roomId: string, private actions: HudActions) {
     const copy = h('button', {type: 'button', title: '複製加入連結', onClick: async () => {
       try {
         await navigator.clipboard.writeText(`${location.origin}${location.pathname}#${roomId}`)
@@ -47,7 +53,8 @@ export class Hud {
     this.root.append(
       h('div', {class: 'card purse'}, h('i', {class: 'coin-icon'}), h('div', {}, h('small', {}, '共用錢包'), this.wallet), this.info, h('div', {class: 'timer'}, this.clock, this.end)),
       h('div', {class: 'corner'}, copy, this.mute, h('button', {type: 'button', onClick: () => actions.onLeave()}, '離開')),
-      this.players,
+      h('div', {class: 'side'}, this.players, this.quests),
+      this.bag,
       h('div', {class: 'card log'}, h('h3', {}, '即時紀錄'), this.feed)
     )
   }
@@ -83,6 +90,12 @@ export class Hud {
         h('div', {class: `card${p.on ? '' : ' off'}`}, h('b', {style: `color:${PLAYER_COLORS[p.slot]}`}, name(p.slot)), h('small', {}, !p.on ? '斷線' : s.seats[p.slot] ? `在玩${gameInfo(s.seats[p.slot]!).name}` : '在大廳'))
       )
     )
+    this.quests.hidden = !open
+    this.quests.replaceChildren(
+      h('h3', {}, '今日挑戰', h('small', {}, `票券 ${s.tickets} 張`)),
+      ...s.challenges.map(q => h('div', {class: q.done ? 'win' : ''}, h('span', {}, CHALLENGES.find(c => c.id === q.id)!.text), h('b', {}, q.done ? '完成' : `${Math.floor(q.have)}/${q.need}`)))
+    )
+    this.bag.replaceChildren(...(open ? bagView(s, this.actions.onUse) : []))
     this.feed.replaceChildren(
       ...s.log.slice(-7).map(e =>
         e.slot < 0
@@ -90,7 +103,8 @@ export class Hud {
           : h('li', {},
               h('b', {style: `color:${PLAYER_COLORS[e.slot]}`}, name(e.slot)),
               ` ${gameInfo(e.game!).name} 押 ${fmt(e.stake!)}`,
-              e.net === undefined ? h('i', {}, '　等開獎') : h('span', {class: e.net > 0 ? 'win' : e.net < 0 ? 'lose' : ''}, `　${e.net > 0 ? '贏' : e.net < 0 ? '輸' : '平手'} ${signed(e.net)}`))
+              e.net === undefined ? h('i', {}, '　等開獎') : h('span', {class: e.net > 0 ? 'win' : e.net < 0 ? 'lose' : ''}, `　${e.net > 0 ? '贏' : e.net < 0 ? '輸' : '平手'} ${signed(e.net)}`),
+              e.bonus ? h('i', {title: e.bonus}, `（${e.bonus}）`) : null)
       )
     )
   }

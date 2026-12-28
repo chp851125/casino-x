@@ -3,11 +3,14 @@ import {sound} from '../audio/sound'
 import type {Mode, Report, Shared} from '../core/casino'
 import {fmt, signed} from '../core/money'
 import {PLAYER_COLORS} from '../render/theme'
+import type {ItemId} from '../config/items'
 import {h} from './dom'
+import {shopView} from './shop'
 
 export interface OverlayActions {
   onStart(mode: Mode): void
   onReady(): void
+  onBuy(id: ItemId, pay: 'tickets' | 'chips'): void
 }
 /** 結算每一行出現的間隔（毫秒） */
 const LINE_MS = 650
@@ -18,24 +21,39 @@ export class Overlay {
   private shown = ''
   private readyBtn: HTMLButtonElement | null = null
   private waiting = h('p', {class: 'hint'})
+  /** 結算看完後自己切到商店，不必等別人 */
+  private inShop = false
+  private goods = ''
+  private last: Shared | null = null
+  private shop = h('div')
 
   constructor(private actions: OverlayActions) {}
 
   hide() {
     this.root.hidden = true
     this.shown = ''
+    this.inShop = false
+    this.goods = ''
   }
 
   update(s: Shared, me: number, name: (slot: number) => string) {
+    this.last = s
     if (s.phase === 'day') return this.hide()
     this.root.hidden = false
-    const key = `${s.phase}-${s.day}-${me}`
+    const key = `${s.phase}-${s.day}-${me}-${this.inShop}`
     if (this.shown !== key) {
       this.shown = key
       this.readyBtn = null
       this.root.className = s.phase === 'lobby' ? '' : 'dark'
       if (s.phase === 'lobby') this.root.replaceChildren(this.lobby(me === 0))
+      else if (this.inShop) this.root.replaceChildren(h('div', {class: 'night'}, this.shop, this.next()))
       else this.root.replaceChildren(this.report(s, me, name))
+    }
+    // 有人買東西才重畫，捲動位置與焦點不會一直跳
+    const goods = JSON.stringify([s.tickets, s.wallet, s.bag])
+    if (this.inShop && goods !== this.goods) {
+      this.goods = goods
+      this.shop.replaceChildren(shopView(s, this.actions.onBuy))
     }
     const online = s.players.filter(p => p.on)
     if (this.readyBtn) {
@@ -81,13 +99,17 @@ export class Overlay {
       ...(r.met ? [h('div', {class: 'line'}, h('b', {}, '獲得票券'), h('strong', {}, `${r.tickets} 張`)), h('div', {class: 'line'}, h('b', {}, '剩餘籌碼'), h('strong', {class: 'big'}, fmt(r.left)))] : [])
     ]
     if (ended) lines.push(this.ending(s, me, name))
-    else lines.push(this.next(s))
+    else
+      lines.push(h('div', {class: 'foot'}, h('button', {type: 'button', class: 'primary big', onClick: () => {
+        this.inShop = true
+        this.update(this.last!, me, name)
+      }}, '前往商店')))
     lines.forEach((el, i) => ((el as HTMLElement).style.animationDelay = `${300 + i * LINE_MS}ms`))
     setTimeout(() => sound.play(r.met ? 'bigwin' : 'boom'), 300 + lines.findIndex(l => (l as HTMLElement).classList.contains('verdict')) * LINE_MS)
     return h('div', {class: 'report'}, ...lines)
   }
 
-  private next(_: Shared): HTMLElement {
+  private next(): HTMLElement {
     this.readyBtn = h('button', {type: 'button', class: 'primary big', onClick: () => this.actions.onReady()})
     return h('div', {class: 'foot'}, this.readyBtn, this.waiting)
   }
