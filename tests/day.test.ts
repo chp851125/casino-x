@@ -16,6 +16,8 @@ function open(mode: Mode = 'normal', players = 2) {
   const c = new Casino({games: {roulette: toy}, rng: seeded(1), clock: () => now})
   for (let i = 0; i < players; i++) c.join(i, `玩家${i}`, `c${i}`)
   c.start(mode)
+  // 固定目標，調整平衡數值時測試不用跟著改
+  c.s.goal = 500
   return {
     c, s: c.s,
     bet: (slot: number, n: number, x = 0) => c.act(slot, 'roulette', {a: 'bet', k: `x${x}`, n}),

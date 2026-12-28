@@ -28,7 +28,7 @@ export interface ItemInfo {
 /** 道具效果的數值 */
 export const FX = {
   /** 每一注的加成或減免，最多是當天目標的幾倍，避免全下時一次補太多 */
-  cap: 0.5,
+  cap: 1,
   cushion: 0.2,
   cat: 0.15,
   scarf: 0.5,

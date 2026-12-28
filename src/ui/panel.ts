@@ -11,6 +11,7 @@ import {h} from './dom'
 import {UIS} from './games'
 import {bagView} from './shop'
 import {H, W, inside, type Stage} from './stage'
+import {EMOTE_MS, emoteBubble} from '../render/emotes'
 
 const COIN_COLORS = ['#7d7d8c', '#d8465a', '#3a78d4', '#3aa86a', '#9a5ad0']
 const SIDE = 268
@@ -53,6 +54,9 @@ export class Panel {
   private stage: Stage
   private scale = 1
   private pops: {slot: number; net: number; at: number}[] = []
+  /** 大贏時從上面落下的金幣 */
+  private rain = 0
+  private emotes = new Map<number, {i: number; at: number}>()
   private seen = 0
   private keys: Record<string, string> = {}
 
@@ -107,11 +111,13 @@ export class Panel {
     this.stage.mem = {}
     this.stage.zones = []
     this.pops = []
+    this.rain = 0
+    this.emotes.clear()
     this.seen = -1
     this.keys = {}
     const {rules, odds} = RULES[id]
     this.side.replaceChildren(
-      h('section', {}, h('h3', {}, '同桌'), this.people),
+      h('section', {}, h('h3', {}, '同桌', h('small', {}, '　按 1～8 做表情')), this.people),
       h('section', {class: 'grow'}, h('h3', {}, '怎麼玩'), h('ul', {}, ...rules.map(r => h('li', {}, r))), h('h3', {}, '賠率'), h('table', {}, ...odds.map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b))))),
       h('section', {}, h('h3', {}, '這桌的輸贏'), this.feed)
     )
@@ -119,6 +125,11 @@ export class Panel {
     this.layout()
     this.onOpen(id)
     return true
+  }
+
+  /** 同桌的人做表情時，泡泡出現在桌面下緣。 */
+  emote(slot: number, i: number) {
+    this.emotes.set(slot, {i, at: performance.now()})
   }
 
   close() {
@@ -195,7 +206,9 @@ export class Panel {
     u.zones = []
     p.c.clearRect(0, 0, W, H)
     if (d.view) UIS[this.game]!.draw(u, d.view)
+    this.drawRain()
     this.drawPops(d)
+    this.drawEmotes(d)
     this.canvas.style.cursor = u.zones.some(z => inside(u.mouse, z.x, z.y, z.w, z.h)) ? 'pointer' : 'default'
   }
 
@@ -204,12 +217,44 @@ export class Panel {
     const top = mine.at(-1)?.id ?? 0
     // 剛打開時不補放之前的輸贏
     if (this.seen < 0) this.seen = top
-    for (const e of mine) if (e.id > this.seen) this.pops.push({slot: e.slot, net: e.net!, at: performance.now()})
+    for (const e of mine)
+      if (e.id > this.seen) {
+        this.pops.push({slot: e.slot, net: e.net!, at: performance.now()})
+        if (e.slot === d.me && e.net! >= e.stake! * 5) this.rain = performance.now()
+      }
     this.seen = Math.max(this.seen, top)
     if (this.changed('feed', String(top)))
       this.feed.replaceChildren(
         ...mine.slice(-5).reverse().map(e => h('li', {}, h('b', {style: `color:${PLAYER_COLORS[e.slot]}`}, d.name(e.slot)), h('span', {class: e.net! > 0 ? 'win' : e.net! < 0 ? 'lose' : ''}, signed(e.net!))))
       )
+  }
+
+  private drawRain() {
+    const t = performance.now() - this.rain
+    if (!this.rain || t > 2600 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const {pen: p} = this
+    p.alpha(Math.min(1, (2600 - t) / 500), () => {
+      for (let i = 0; i < 46; i++) {
+        const y = -30 + (t - (i % 9) * 70) * (0.28 + (i % 5) * 0.05)
+        if (y > -30 && y < H + 20) p.at(((i * 211) % W) + Math.sin(t / 240 + i) * 14, y, () => {
+          p.el(0, 0, 11, 11, '#e0a828', 1.4)
+          p.el(0, 0, 7, 7, '#ffe080', 0)
+        }, 0, Math.abs(Math.cos(t / 130 + i)) * 0.9 + 0.1, 1)
+      }
+    })
+  }
+
+  private drawEmotes(d: PanelData) {
+    const now = performance.now()
+    let n = 0
+    for (const [slot, e] of this.emotes) {
+      if (now - e.at > EMOTE_MS) this.emotes.delete(slot)
+      else if (d.seated.includes(slot)) {
+        const x = 90 + n++ * 100
+        emoteBubble(this.pen, e.i, x, H - 92, now - e.at, 1.25)
+        this.pen.bold(d.name(slot), x, H - 44, 15, PLAYER_COLORS[slot], 4)
+      }
+    }
   }
 
   /** 自己的輸贏用大字，同桌其他人的疊在旁邊。 */
