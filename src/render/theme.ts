@@ -11,6 +11,6 @@ export const SERIF = '"Noto Serif TC","Source Han Serif TC","Songti TC","Microso
 export const SANS = '"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif'
 export const NUM = 'Georgia,"Times New Roman",serif'
 
-/** 六位玩家的顏色：紅、藍、黃、綠、紫、橘白對比都拉開。 */
-export const PLAYER_COLORS = ['#e0424e', '#3f86ea', '#f0b429', '#38b06e', '#a864e0', '#ef7f35']
-export const PLAYER_NAMES = ['紅', '藍', '黃', '綠', '紫', '橘']
+/** 六位玩家的顏色：青、藍、黃、綠、紫、橘。不用紅色，會和地毯混在一起。 */
+export const PLAYER_COLORS = ['#4fd0e0', '#3f86ea', '#f8dc48', '#38b06e', '#c98af5', '#ef7f35']
+export const PLAYER_NAMES = ['青', '藍', '黃', '綠', '紫', '橘']

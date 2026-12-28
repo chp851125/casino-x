@@ -261,15 +261,16 @@ export class Pen {
   private court(r: number, red: boolean) {
     const skin = red ? '#d8404e' : '#3d4a72'
     const gold = '#f0bc3c'
-    // 身體
-    if (r === 12) this.poly([-4, 1, -9, 20, 9, 20, 4, 1], skin, 0.8)
-    else {
-      this.rr(-5.6, 12, 4.8, 10, 2.2, skin, 0.8)
-      this.rr(0.8, 12, 4.8, 10, 2.2, skin, 0.8)
+    // 身體與四肢先描外框再上色，看不到接縫
+    const ink = mix(skin, G.ink, 0.65)
+    for (const [f, grow] of [[ink, 0.8], [skin, 0]] as const) {
+      if (r === 12) {
+        this.poly([-4, 2, -8, 19, 8, 19, 4, 2], f, 0)
+        this.line([-4, 2, -8, 19, 8, 19, 4, 2], f, 1 + grow * 2)
+      } else for (const x of [-3, 3]) this.line([x, 12, x, 19], f, 4.8 + grow * 2)
+      for (const x of [-1, 1]) this.line([x * 4, 4, x * 8, 12], f, 3.6 + grow * 2)
+      this.line([-2, 5, -2, 12, 2, 12, 2, 5], f, 7 + grow * 2)
     }
-    this.line([-5.5, 5, -8, 12], skin, 3)
-    this.line([5.5, 5, 8, 12], skin, 3)
-    this.rr(-6, 0, 12, r === 12 ? 12 : 16, 5, skin, 0.8)
     if (r === 13) {
       // 國王披風的金邊與權杖
       this.poly([-6, 2, 0, 7, 6, 2, 4, 0, -4, 0], gold, 0.6)
